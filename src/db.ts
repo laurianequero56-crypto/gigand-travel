@@ -31,6 +31,8 @@ export interface Trip extends Base {
   closed: boolean; // clôture uniquement manuelle (cérémonie)
   prayerGoal?: number; // objectif commun, modifiable
   notes?: string;
+  phrase?: string; // phrase souvenir (affiche, passeport, magazine)
+  closedAt?: number;
 }
 
 export interface Stop extends Base {
@@ -93,6 +95,12 @@ export interface DeviceSettings {
   currentTripId?: string;
   prayerMethod?: string;
   restMode?: boolean;
+  restStart?: string; // « 22:00 »
+  restEnd?: string;   // « 07:00 »
+  prayerOffset?: number; // minutes après l'horaire pour le rappel
+  challengeHour?: string; // heure du rappel « défi du jour »
+  photoHour?: string;     // heure du rappel « défi photo »
+  onlineServices?: boolean; // consentement : météo, carte, recherche de lieux
   lastBackup?: number;
 }
 
@@ -104,7 +112,76 @@ export interface Profile extends Base {
   sharePrayers: boolean; // consentement au partage des validations de prière
 }
 
+export type Family = 'exploration' | 'complicite' | 'culture' | 'depassement' | 'delire' | 'spiritualite';
+export const FAMILY_LABELS: Record<Family, string> = {
+  exploration: 'Exploration', complicite: 'Complicité', culture: 'Culture',
+  depassement: 'Dépassement de soi', delire: 'Délire', spiritualite: 'Spiritualité'
+};
+export type Difficulty = 'facile' | 'moyen' | 'difficile';
+export const DIFF_XP: Record<Difficulty, number> = { facile: 30, moyen: 50, difficile: 80 };
+export type MissionStatus = 'a_faire' | 'en_cours' | 'terminee';
+export const MISSION_STATUS: Record<MissionStatus, string> = { a_faire: 'À faire', en_cours: 'En cours', terminee: 'Terminée' };
+export interface Mission extends Base {
+  tripId: string; family: Family; title: string; description?: string;
+  difficulty: Difficulty; xp: number; status: MissionStatus;
+  completedAt?: number; completedBy?: string[]; anecdote?: string; custom?: boolean;
+}
+
+/** Photo compressée. Le fichier (blob) n'est jamais envoyé ailleurs que dans vos exports. */
+export type PhotoKind = 'journal' | 'mission' | 'fiole' | 'defi' | 'hebergement';
+export interface Photo extends Base {
+  tripId: string; date: string; kind: PhotoKind; refId?: string;
+  place?: string; caption?: string; anecdote?: string;
+  blob?: Blob; w?: number; h?: number; hash?: string;
+}
+
+export interface Doc extends Base {
+  tripId: string; name: string; category: string; mime: string; note?: string;
+  blob?: Blob; encrypted?: boolean; iv?: string; salt?: string;
+}
+
+export type PlaceKind = 'mosquee' | 'restaurant_halal' | 'autre';
+export type Verification = 'certifie' | 'declare' | 'utilisateurs' | 'non_verifie';
+export const VERIF_LABELS: Record<Verification, string> = {
+  certifie: 'Certification halal vérifiée',
+  declare: 'Déclaré par l’établissement',
+  utilisateurs: 'Communiqué par des utilisateurs',
+  non_verifie: 'Information non vérifiée'
+};
+export interface Place extends Base {
+  tripId?: string; name: string; kind: PlaceKind; address?: string; lat?: number; lng?: number;
+  verification: Verification; source: 'manuel' | 'osm'; note?: string; link?: string;
+}
+
+export type VialStatus = 'a_collecter' | 'collectee' | 'non_autorise' | 'pas_de_plage';
+export const VIAL_LABELS: Record<VialStatus, string> = {
+  a_collecter: 'À collecter', collectee: 'Collectée', non_autorise: 'Non autorisé ici', pas_de_plage: 'Pas de plage'
+};
+export interface Vial extends Base {
+  tripId: string; stopId: string; place: string; country: string;
+  status: VialStatus; date?: string; anecdote?: string; photoId?: string;
+}
+
+/** Réponses au questionnaire de fin : privées tant que « shared » est faux. */
+export interface Answers extends Base {
+  tripId: string; traveler: string; answers: Record<string, string>; shared: boolean;
+}
+
+/** Coffres ouverts (le contenu est calculé à partir de vos actions réelles). */
+export interface Chest extends Base { opened: boolean }
+
+/** Choix du jour : défi photo accepté / ignoré. */
+export interface DayChoice extends Base { tripId: string; date: string; photo?: 'accepte' | 'ignore' | 'fait' }
+
 class GigandDB extends Dexie {
+  missions!: Table<Mission, string>;
+  photos!: Table<Photo, string>;
+  documents!: Table<Doc, string>;
+  places!: Table<Place, string>;
+  vials!: Table<Vial, string>;
+  answers!: Table<Answers, string>;
+  chests!: Table<Chest, string>;
+  days!: Table<DayChoice, string>;
   trips!: Table<Trip, string>;
   stops!: Table<Stop, string>;
   activities!: Table<Activity, string>;
@@ -131,13 +208,21 @@ class GigandDB extends Dexie {
       profiles: 'id',
       settings: 'key'
     });
+    // Version 2 : ajout des tables, sans toucher aux données existantes.
+    this.version(2).stores({
+      missions: 'id, tripId', photos: 'id, tripId, date', documents: 'id, tripId', places: 'id, tripId',
+      vials: 'id, tripId', answers: 'id, tripId', chests: 'id', days: 'id, tripId'
+    });
   }
 }
 
 export const db = new GigandDB();
 
 /** Tables synchronisables par export / import. */
-export const SYNC_TABLES = ['trips', 'stops', 'activities', 'flights', 'stays', 'expenses', 'checklist', 'inspirations', 'prayers', 'profiles'] as const;
+export const SYNC_TABLES = ['trips', 'stops', 'activities', 'flights', 'stays', 'expenses', 'checklist', 'inspirations', 'prayers', 'profiles',
+  'missions', 'photos', 'documents', 'places', 'vials', 'answers', 'chests', 'days'] as const;
+/** Tables dont les enregistrements portent un fichier (exporté à part dans le .zip). */
+export const BLOB_TABLES = ['photos', 'documents'] as const;
 export type SyncTable = typeof SYNC_TABLES[number];
 
 export const uid = () =>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { db, patchSettings, now, type Profile } from './db';
 import { useProfiles, useSettings, useTrips } from './data';
 import { Icon } from './ui';
-import { importMerge, parseBundle } from './sync';
+import { importMerge, readImportFile } from './sync';
 import Home from './screens/Home';
 import Explorer from './screens/Explorer';
 import Missions from './screens/Missions';
@@ -82,7 +82,7 @@ function Onboarding({ profiles }: { profiles: Profile[] }) {
   const onFile = async (f?: File) => {
     if (!f) return;
     try {
-      const r = await importMerge(parseBundle(await f.text()));
+      const r = await importMerge(await readImportFile(f));
       setMsg(`Fichier importé : ${r.added} éléments ajoutés.`);
     } catch (e) { setMsg((e as Error).message); }
   };
@@ -105,7 +105,7 @@ function Onboarding({ profiles }: { profiles: Profile[] }) {
             <h2 className="h2">Vous avez déjà un fichier ?</h2>
             <p className="muted">Fichier de voyage, sauvegarde ou fichier envoyé par l’autre iPhone.</p>
             <button className="btn wide" onClick={() => fileRef.current?.click()}>Importer un fichier</button>
-            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+            <input ref={fileRef} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
         </>
       ) : (

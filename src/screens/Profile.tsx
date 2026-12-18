@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { db, now, patchSettings, type Profile as P } from '../db';
 import { useProfiles, useSettings, useTripData } from '../data';
-import { buildBundle, fileStamp, findDuplicates, importMerge, parseBundle, restoreAll, shareOrDownload, wipeAll } from '../sync';
+import { exportAndShare, findDuplicates, importMerge, readImportFile, restoreAll, shareBlob, wipeAll } from '../sync';
+import { buildIcs } from '../services';
 import { METHODS, qiblaBearing } from '../prayer';
 import { Card, FormSheet, todayISO, type FieldDef } from '../ui';
 import { PrayerHistory } from './PrayerCard';
@@ -32,23 +33,25 @@ export default function Profile() {
   const stop = trip?.stops.find((s) => s.start <= today && today <= s.end && s.lat != null) ?? trip?.stops.find((s) => s.lat != null);
 
   const doExport = async (kind: 'sauvegarde' | 'partage') => {
+    setMsg('Préparation du fichier…');
     try {
-      const b = await buildBundle(kind);
-      const ok = await shareOrDownload(b, `gigand-${kind}-${owner}-${fileStamp()}.json`);
-      if (ok) setMsg(kind === 'sauvegarde' ? 'Sauvegarde créée. Rangez-la dans Fichiers > iCloud Drive.' : 'Fichier prêt : ouvrez-le sur l’autre iPhone avec « Importer et fusionner ».');
+      const r = await exportAndShare(kind, owner);
+      if (r.ok) setMsg(`${kind === 'sauvegarde' ? 'Sauvegarde créée : rangez-la dans Fichiers › iCloud Drive.' : 'Fichier prêt : sur l’autre iPhone, « Importer et fusionner ».'} (${r.photos} photo(s)/document(s), ${(r.size / 1024 / 1024).toFixed(1)} Mo)`);
+      else setMsg('');
     } catch (e) { setMsg('Export impossible : ' + (e as Error).message); }
   };
   const onFile = async (f?: File) => {
     if (!f) return;
+    setMsg('Lecture du fichier…');
     try {
-      const b = parseBundle(await f.text());
+      const b = await readImportFile(f);
       if (mode === 'restore') {
         if (!confirm('Restaurer remplace TOUTES les données de cet iPhone par celles du fichier. Continuer ?')) return;
         await restoreAll(b);
         setMsg('Restauration terminée.');
       } else {
         const r = await importMerge(b);
-        setMsg(`Fusion terminée : ${r.added} ajoutés, ${r.updated} mis à jour, ${r.kept} déjà à jour.`);
+        setMsg(`Fusion terminée : ${r.added} ajoutés, ${r.updated} mis à jour, ${r.kept} déjà à jour${r.duplicates ? `, ${r.duplicates} photo(s) en double ignorée(s)` : ''}.`);
       }
     } catch (e) { setMsg((e as Error).message); }
     if (fileRef.current) fileRef.current.value = '';
@@ -135,9 +138,14 @@ export default function Profile() {
           <PrayerHistory owner={owner} />
         </Card>
 
+        <Reminders />
+
         <Card>
-          <h2 className="h2">Rappels</h2>
-          <p className="small">Les notifications automatiques ne sont pas disponibles dans cette version : sur iPhone, elles demandent un serveur. L’export des rappels vers votre Calendrier iPhone arrive en version 2.</p>
+          <h2 className="h2">Services en ligne</h2>
+          <p className="small">Météo (Open-Meteo), carte et recherche de mosquées / restaurants halal (OpenStreetMap). Gratuits, sans compte. Seules les coordonnées de la ville de l’étape sont envoyées ; aucune donnée personnelle.</p>
+          <button className="share-toggle light-toggle" aria-pressed={!!settings.onlineServices} onClick={() => patchSettings({ onlineServices: !settings.onlineServices })}>
+            <span>Utiliser les services en ligne</span><strong>{settings.onlineServices ? 'Activé' : 'Désactivé'}</strong>
+          </button>
         </Card>
 
         <Card>
@@ -152,11 +160,11 @@ export default function Profile() {
             <button className="btn" onClick={() => { setMode('restore'); fileRef.current?.click(); }}>Restaurer</button>
             <button className="btn" onClick={dupCheck}>Vérifier les doublons</button>
           </div>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
           <button className="btn btn-danger wide top-gap" onClick={wipe}>Supprimer toutes les données…</button>
           {msg && <p className="note" role="status">{msg}</p>}
         </Card>
-        <p className="tiny muted center">Gigand Travel · version 1</p>
+        <p className="tiny muted center">Gigand Travel · version finale (2.0)</p>
       </div>
       {edit && (
         <FormSheet title={`Préférences de ${edit.name}`} fields={profileFields} initial={{ ...edit }} onClose={() => setEdit(null)}
@@ -167,5 +175,52 @@ export default function Profile() {
           }} />
       )}
     </div>
+  );
+}
+
+function Reminders() {
+  const settings = useSettings();
+  const trip = useTripData(settings?.currentTripId);
+  const [o, setO] = useState({ flights: true, activities: true, bookings: true, prayers: false, challenge: true, photo: true });
+  const [msg, setMsg] = useState('');
+  if (!settings || !trip) return null;
+  const set = (k: keyof typeof o) => setO((x) => ({ ...x, [k]: !x[k] }));
+  const make = async () => {
+    const r = buildIcs(trip.trip, trip.stops, trip.flights, trip.stays, trip.activities, {
+      ...o, prayerMethod: settings.prayerMethod, prayerOffset: settings.prayerOffset ?? 0,
+      challengeHour: settings.challengeHour ?? '09:00', photoHour: settings.photoHour ?? '18:00',
+      rest: settings.restMode ? { start: settings.restStart ?? '22:00', end: settings.restEnd ?? '07:00' } : undefined
+    });
+    if (!r.count) { setMsg('Aucun rappel à créer avec ces choix.'); return; }
+    await shareBlob(new Blob([r.text], { type: 'text/calendar' }), `Rappels ${trip.trip.name.replace(/[^A-Za-z0-9 ]/g, '')}.ics`, 'text/calendar');
+    setMsg(`${r.count} rappels prêts. Sur l’iPhone, ouvrez le fichier puis « Tout ajouter » au Calendrier.`);
+  };
+  const opts: [keyof typeof o, string][] = [['flights', 'Vols (3 h avant)'], ['activities', 'Activités avec horaire (30 min avant)'], ['bookings', 'À réserver (7 jours avant)'], ['challenge', 'Défi du jour'], ['photo', 'Défi photo'], ['prayers', 'Horaires de prière']];
+  return (
+    <Card>
+      <h2 className="h2">Rappels</h2>
+      <p className="small">Sans serveur, l’application ne peut pas envoyer de notifications elle-même. La solution gratuite et fiable : ajouter vos rappels au <strong>Calendrier de l’iPhone</strong>, qui vous prévient même application fermée. Les rappels du jour restent aussi visibles dans l’application.</p>
+      <div className="chips wrap-chips">
+        {opts.map(([k, l]) => <button key={k} className={o[k] ? 'chip on' : 'chip'} aria-pressed={o[k]} onClick={() => set(k)}>{l}</button>)}
+      </div>
+      {o.prayers && !settings.prayerMethod && <p className="tiny neg">Choisissez d’abord une méthode de calcul (section Prière).</p>}
+      <div className="grid2">
+        <label className="field"><span>Défi du jour à</span><input type="time" value={settings.challengeHour ?? '09:00'} onChange={(e) => patchSettings({ challengeHour: e.target.value })} /></label>
+        <label className="field"><span>Défi photo à</span><input type="time" value={settings.photoHour ?? '18:00'} onChange={(e) => patchSettings({ photoHour: e.target.value })} /></label>
+        <label className="field"><span>Rappel prière (min après)</span><input type="number" inputMode="numeric" value={settings.prayerOffset ?? 0} onChange={(e) => patchSettings({ prayerOffset: Math.max(0, Number(e.target.value) || 0) })} /></label>
+      </div>
+      <button className="share-toggle light-toggle" aria-pressed={!!settings.restMode} onClick={() => patchSettings({ restMode: !settings.restMode })}>
+        <span>Mode repos (aucune alarme pendant cette plage)</span><strong>{settings.restMode ? 'Activé' : 'Désactivé'}</strong>
+      </button>
+      {settings.restMode && (
+        <div className="grid2">
+          <label className="field"><span>De</span><input type="time" value={settings.restStart ?? '22:00'} onChange={(e) => patchSettings({ restStart: e.target.value })} /></label>
+          <label className="field"><span>À</span><input type="time" value={settings.restEnd ?? '07:00'} onChange={(e) => patchSettings({ restEnd: e.target.value })} /></label>
+        </div>
+      )}
+      <button className="btn btn-primary" onClick={make}>Créer les rappels pour le Calendrier</button>
+      <p className="tiny muted">Si vous changez votre programme, recréez le fichier : le Calendrier met à jour les rappels existants au lieu de les dupliquer.</p>
+      {msg && <p className="note" role="status">{msg}</p>}
+    </Card>
   );
 }

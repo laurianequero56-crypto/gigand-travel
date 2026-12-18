@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   db, save, remove, uid, now, patchSettings, EXPENSE_LABELS, INSPI_LABELS, STATUS_LABELS,
   type Trip, type Stop, type Activity, type Flight, type Stay, type Expense, type CheckItem, type Inspiration, type ExpenseCat, type Status
@@ -7,6 +7,10 @@ import { useProfiles, useSettings, useTripData, useTrips, type TripData } from '
 import { activityFields, checkFields, CHECK_CATS, expenseDefaults, expenseFields, flightFields, inspiFields, stayFields, stopFields, tripFields } from '../forms';
 import { Card, Empty, FormSheet, Icon, StatusPill, fmtDate, fmtRange, fmtTime, money, safeUrl, type FieldDef } from '../ui';
 import { daysBetween } from '../prayer';
+import { compressPhoto } from '../media';
+import Places from './Places';
+import Docs from './Docs';
+import { Thumb } from './Souvenirs';
 
 type Sheet = { title: string; fields: FieldDef[]; initial: Record<string, unknown>; onSave: (v: Record<string, unknown>) => Promise<void>; onDelete?: () => Promise<void> } | null;
 
@@ -61,7 +65,7 @@ function TripCard({ trip, current, onOpen }: { trip: Trip; current?: boolean; on
   );
 }
 
-const SECTIONS = ['Vue d’ensemble', 'Itinéraire & calendrier', 'Vols', 'Hébergements', 'Réservations', 'Budget', 'Checklist', 'Inspirations', 'Documents'] as const;
+const SECTIONS = ['Vue d’ensemble', 'Itinéraire & calendrier', 'Vols', 'Hébergements', 'Réservations', 'Budget', 'Checklist', 'Inspirations', 'Lieux halal & mosquées', 'Documents'] as const;
 type Section = typeof SECTIONS[number];
 
 function TripDetail({ tripId, onBack }: { tripId: string; onBack: () => void }) {
@@ -91,7 +95,8 @@ function TripDetail({ tripId, onBack }: { tripId: string; onBack: () => void }) 
         {sec === 'Budget' && <Budget data={data} open={open} />}
         {sec === 'Checklist' && <Checklist data={data} open={open} />}
         {sec === 'Inspirations' && <Inspirations data={data} open={open} />}
-        {sec === 'Documents' && <Card><p className="strong">Documents de voyage</p><p className="muted small">Le rangement protégé des billets, confirmations et assurances arrive dans la version 2, avec les photos.</p></Card>}
+        {sec === 'Lieux halal & mosquées' && <Places data={data} />}
+        {sec === 'Documents' && <Docs data={data} />}
       </div>
       {sheet && <FormSheet {...sheet} onClose={() => setSheet(null)} />}
     </div>
@@ -249,14 +254,34 @@ function Stays({ data, open }: { data: TripData; open: Open }) {
       <div className="row-between"><h2 className="h2">Hébergements</h2><button className="btn-text" onClick={() => edit()}>+ Ajouter</button></div>
       {data.stays.length === 0 && <Empty>Aucun hébergement enregistré.</Empty>}
       {data.stays.map((s) => (
-        <button key={s.id} className="list-card col" onClick={() => edit(s)}>
+        <div key={s.id} className="stack-tight">
+        <button className="list-card col" onClick={() => edit(s)}>
           <span className="row-between"><strong className="serif">{s.name}</strong><span className="tiny muted">{daysBetween(s.checkIn, s.checkOut)} nuits</span></span>
           <span className="small">{[s.city, s.address].filter(Boolean).join(' · ')}</span>
           <span className="tiny muted">{fmtDate(s.checkIn)} → {fmtDate(s.checkOut)}{s.bookingRef ? ' · Réf. ' + s.bookingRef : ''}{s.price != null ? ' · ' + money(s.price, data.trip.currency || 'EUR') : ''}</span>
           <StatusPill status={s.status} />
         </button>
+        <StayPhotos data={data} stayId={s.id} />
+        </div>
       ))}
     </>
+  );
+}
+
+function StayPhotos({ data, stayId }: { data: TripData; stayId: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const ps = data.photos.filter((p) => p.kind === 'hebergement' && p.refId === stayId);
+  const add = async (files: FileList | null) => {
+    for (const f of [...(files ?? [])]) {
+      try { const p = await compressPhoto(f); await save(db.photos, { id: uid(), tripId: data.trip.id, date: data.trip.startDate, kind: 'hebergement', refId: stayId, ...p }); } catch { /* ignorée */ }
+    }
+  };
+  return (
+    <div className="stay-photos">
+      {ps.map((p) => <Thumb key={p.id} p={p} size={64} onClick={async () => { if (confirm('Supprimer cette photo ?')) await remove(db.photos, p.id); }} />)}
+      <button className="btn-text" onClick={() => ref.current?.click()}>+ Photo</button>
+      <input ref={ref} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
+    </div>
   );
 }
 

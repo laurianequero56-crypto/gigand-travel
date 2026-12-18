@@ -5,6 +5,11 @@ import { daysBetween } from '../prayer';
 import { activityFields, expenseDefaults, expenseFields } from '../forms';
 import { FormSheet, StatusPill, fmtDate, fmtRange, fmtTime, todayISO, Icon } from '../ui';
 import PrayerCard from './PrayerCard';
+import { placeLabels } from '../outputs';
+import { useTripFacts } from '../facts';
+import { dailyMission, levelFor } from '../game';
+import { cachedWeather, fetchWeather, weatherLabel, type Weather } from '../services';
+import { useEffect } from 'react';
 import type { Tab } from '../App';
 
 export default function Home({ go }: { go: (t: Tab) => void }) {
@@ -50,10 +55,13 @@ export default function Home({ go }: { go: (t: Tab) => void }) {
         <NextSteps data={data} />
         {data.stops.length > 1 && <Route data={data} />}
         <PrayerCard trip={trip} stops={data.stops} owner={settings!.owner!} profiles={profiles} method={settings?.prayerMethod} />
+        <Progress data={data} go={go} />
+        <WeatherCard data={data} online={!!settings?.onlineServices} go={go} />
 
-        <div className="grid2">
-          <button className="quick" onClick={() => setSheet('activity')}><Icon name="plus" /> Ajouter une activité</button>
-          <button className="quick" onClick={() => setSheet('expense')}><Icon name="plus" /> Ajouter une dépense</button>
+        <div className="grid3 quick-row">
+          <button className="quick" onClick={() => setSheet('activity')}><Icon name="plus" /> Activité</button>
+          <button className="quick" onClick={() => setSheet('expense')}><Icon name="plus" /> Dépense</button>
+          <button className="quick" onClick={() => go('souvenirs')}><Icon name="photo" /> Photo</button>
         </div>
 
         <BudgetMini data={data} />
@@ -119,11 +127,9 @@ function Route({ data }: { data: TripData }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="route" role="img" aria-label={'Trajet : ' + pts.map((p) => p.city).join(', ')}>
         <rect width={W} height={H} rx="14" fill="#DDF2ED" />
         <path d={path} stroke="#42AFA9" strokeWidth="2.5" strokeDasharray="6 5" fill="none" />
-        {pts.map((p, i) => (
-          <g key={p.id}>
-            <circle cx={sx(p.lng!)} cy={sy(p.lat!)} r="6" fill="#D6B77A" stroke="#244C48" strokeWidth="2" />
-            <text x={sx(p.lng!)} y={sy(p.lat!) + (i % 2 ? 18 : -10)} fontSize="11" fontWeight="600" fill="#244C48" textAnchor="middle">{p.city}</text>
-          </g>
+        {pts.map((p) => <circle key={p.id} cx={sx(p.lng!)} cy={sy(p.lat!)} r="6" fill="#D6B77A" stroke="#244C48" strokeWidth="2" />)}
+        {placeLabels(pts.map((p) => ({ x: sx(p.lng!), y: sy(p.lat!), w: p.city.length * 6.2, h: 11 })), 9).map((l, i) => (
+          <text key={pts[i].id} x={l.x} y={l.y + 9} fontSize="11" fontWeight="600" fill="#244C48">{pts[i].city}</text>
         ))}
       </svg>
       <p className="tiny muted">Schéma des étapes, consultable hors ligne.</p>
@@ -160,5 +166,68 @@ function HeroArt() {
       <path d="M220 222 L290 222 L280 234 L232 234 Z" fill="#244C48" />
       <path d="M254 222 L254 196" stroke="#244C48" strokeWidth="2" />
     </svg>
+  );
+}
+
+function Progress({ data, go }: { data: TripData; go: (t: Tab) => void }) {
+  const tf = useTripFacts(data);
+  if (!tf) return null;
+  const done = data.missions.filter((m) => m.status === 'terminee').length;
+  const lvl = levelFor(tf.xp);
+  const daily = dailyMission(data.missions, todayISO());
+  return (
+    <>
+      <div className="grid2">
+        <button className="card left" onClick={() => go('missions')}>
+          <span className="label">Missions</span>
+          <span className="title-serif block">{tf.xp} XP</span>
+          <span className="tiny block">{data.missions.length ? `${done} / ${data.missions.length} terminées` : 'Aucune mission chargée'}</span>
+          <span className="bar light"><span style={{ width: `${data.missions.length ? (done / data.missions.length) * 100 : 0}%` }} /></span>
+        </button>
+        <button className="card left" onClick={() => go('missions')}>
+          <span className="label">Notre couple</span>
+          <span className="title-serif block">Niveau {lvl.n}</span>
+          <span className="tiny block">{lvl.name} · {tf.badges.filter((b) => b.ok).length} trophée(s)</span>
+          <span className="bar light"><span style={{ width: `${(lvl.into / 300) * 100}%` }} /></span>
+        </button>
+      </div>
+      {daily && (
+        <button className="card dashed left" onClick={() => go('missions')}>
+          <span className="label">Défi du jour · facultatif</span>
+          <span className="title-serif block">{daily.title}</span>
+          <span className="small">+{daily.xp} XP · touchez pour le relever</span>
+        </button>
+      )}
+    </>
+  );
+}
+
+function WeatherCard({ data, online, go }: { data: TripData; online: boolean; go: (t: Tab) => void }) {
+  const today = todayISO();
+  const stop = data.stops.find((s) => s.start <= today && today <= s.end && s.lat != null) ?? data.stops.find((s) => s.lat != null && s.end >= today);
+  const [w, setW] = useState<Weather | null>(stop ? cachedWeather(stop.id) : null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (!online || !stop) return;
+    const c = cachedWeather(stop.id);
+    if (c && Date.now() - c.at < 3 * 3600e3) { setW(c); return; }
+    fetchWeather(stop).then(setW).catch(() => setErr(true));
+  }, [online, stop?.id]);
+  if (!stop) return null;
+  if (!online) return <button className="card left" onClick={() => go('profil')}><span className="label">Météo · {stop.city}</span><span className="small">Activez les services en ligne gratuits dans Mon profil pour l’afficher.</span></button>;
+  return (
+    <section className="card">
+      <span className="label">Météo · {stop.city}</span>
+      {!w ? <span className="small">{err ? 'Météo indisponible hors connexion.' : 'Chargement…'}</span> : (
+        <>
+          <div className="weather">
+            {w.days.slice(0, 5).map((d) => (
+              <div key={d.date}><span className="tiny muted">{fmtDate(d.date)}</span><strong>{Math.round(d.tmax)}°</strong><span className="tiny">{Math.round(d.tmin)}°</span><span className="tiny muted">{weatherLabel(d.code)}</span></div>
+            ))}
+          </div>
+          <span className="tiny muted">Open-Meteo · mis à jour {new Date(w.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{err ? ' (hors connexion)' : ''}</span>
+        </>
+      )}
+    </section>
   );
 }

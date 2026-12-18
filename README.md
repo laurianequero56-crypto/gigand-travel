@@ -15,6 +15,9 @@ puis « Importer et fusionner » sur l'autre).
 - `src/db.ts` : modèle de données local (IndexedDB / Dexie)
 - `src/sync.ts` : export, import, fusion (la modification la plus récente gagne), restauration
 - `src/prayer.ts` : horaires de prière calculés localement (bibliothèque libre `adhan`)
+- `src/game.ts` : missions, badges, niveaux (tout est calculé à partir d'actions réelles)
+- `src/outputs.ts` : affiche, page de passeport et magazine PDF générés sur l'appareil
+- `src/services.ts` : météo, recherche de lieux (avec consentement) et rappels .ics
 - `src/screens/` : les cinq rubriques
 - `docs/` : version compilée publiée par GitHub Pages
 
