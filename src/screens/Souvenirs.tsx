@@ -5,6 +5,7 @@ import { compressPhoto } from '../media';
 import { photoChallengeFor } from '../game';
 import { Card, Empty, fmtDate, todayISO } from '../ui';
 import Ceremony from './Ceremony';
+import WorldMap from './WorldMap';
 import { FinalOutputs } from './Outputs';
 
 export function useObjectURL(blob?: Blob) {
@@ -85,6 +86,8 @@ export default function Souvenirs() {
         </section>
 
         <Sands data={data} onEdit={setVial} />
+
+        <WorldMap currentTripId={trip.id} />
 
         <Passport />
 

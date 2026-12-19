@@ -247,3 +247,5 @@ span.bar { display: block; }
 .nudge { border: 1.5px solid #E3A33B; }
 .narrow { width: 80px; flex: none; }
 .note-area { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid #D9CBB3; padding: 10px 12px; font-size: 16px; color: var(--green); background: #FFFDF8; }
+
+.map-svg { width: 100%; height: auto; display: block; border-radius: 14px; }
