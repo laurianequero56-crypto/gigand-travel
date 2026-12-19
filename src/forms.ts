@@ -92,4 +92,4 @@ export const checkFields = (owners: string[]): FieldDef[] => [
   { key: 'category', label: 'Catégorie', type: 'select', options: CHECK_CATS.map((c) => ({ value: c, label: c })) },
   { key: 'owner', label: 'Pour', type: 'select', options: [{ value: 'commun', label: 'Les deux' }, ...owners.map((o) => ({ value: o, label: o }))] }
 ];
-export const CHECK_CATS = ['Documents', 'Vêtements', 'Santé', 'Électronique', 'Accessoires', 'Produits personnels', 'Affaires de voyage'];
+export const CHECK_CATS = ['Vêtements', 'Accessoires', 'Électronique', 'Pharmacie', 'Santé', 'Toilette', 'Produits personnels', 'Documents', 'Affaires de voyage'];

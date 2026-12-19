@@ -365,7 +365,7 @@ function Checklist({ data, open }: { data: TripData; open: Open }) {
       </div>
       <div className="row-between"><span className="small">{done} / {items.length} prêts</span><button className="btn-text" onClick={() => edit()}>+ Ajouter</button></div>
       {items.length === 0 && <Empty>Checklist vide. Ajoutez vos indispensables.</Empty>}
-      {CHECK_CATS.map((cat) => {
+      {[...CHECK_CATS, ...[...new Set(items.map((c) => c.category))].filter((c) => !CHECK_CATS.includes(c))].map((cat) => {
         const rows = items.filter((c) => c.category === cat);
         if (!rows.length) return null;
         return (

@@ -89,7 +89,7 @@ const inRest = (time: string, rest?: { start: string; end: string }) => {
 };
 
 export interface IcsOptions {
-  flights: boolean; activities: boolean; bookings: boolean; prayers: boolean; challenge: boolean; photo: boolean;
+  flights: boolean; stays?: boolean; activities: boolean; bookings: boolean; prayers: boolean; challenge: boolean; photo: boolean;
   prayerMethod?: string; prayerOffset: number; challengeHour: string; photoHour: string; rest?: { start: string; end: string };
 }
 
@@ -109,6 +109,11 @@ export function buildIcs(trip: Trip, stops: Stop[], flights: Flight[], stays: St
   const days: string[] = [];
   for (let d = new Date(trip.startDate + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= trip.endDate; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
   if (o.flights) for (const f of flights) if (f.depTime && f.status !== 'annule') ev(`f-${f.id}`, `Vol ${f.number} · ${f.from} → ${f.to}`, f.date, f.depTime, tzForPlace(f.from, stops, f.date), 60, 180, [f.airline, f.bookingRef && 'Réf. ' + f.bookingRef, f.terminal && 'Terminal ' + f.terminal].filter(Boolean).join(' · '));
+  if (o.stays) for (const s of stays) if (s.status !== 'annule') {
+    const tz = tzForPlace(s.city ?? '', stops, s.checkIn);
+    ev(`si-${s.id}`, `Arrivée · ${s.name}`, s.checkIn, s.arrivalTime ?? '14:00', tz, 30, 60, [s.address, s.bookingRef && 'Réf. ' + s.bookingRef].filter(Boolean).join(' · '));
+    ev(`so-${s.id}`, `Départ · ${s.name}`, s.checkOut, s.departureTime ?? '11:00', tz, 30, 60);
+  }
   if (o.activities) for (const a of acts) if (a.time && a.status !== 'annule') ev(`a-${a.id}`, a.title, a.date, a.time, tzForPlace('', stops, a.date), 60, 30, [a.address, a.note].filter(Boolean).join(' · '));
   if (o.bookings) {
     const todo = [...flights.map((f) => ({ id: f.id, date: f.date, s: f.status, t: `Vol ${f.number}` })), ...stays.map((s) => ({ id: s.id, date: s.checkIn, s: s.status, t: s.name })), ...acts.map((a) => ({ id: a.id, date: a.date, s: a.status, t: a.title }))]
