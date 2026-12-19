@@ -35,6 +35,8 @@ export function useTripData(tripId?: string) {
     const answers = alive(await db.answers.where('tripId').equals(tripId).toArray());
     const days = alive(await db.days.where('tripId').equals(tripId).toArray());
     const chests = alive(await db.chests.toArray());
+    const notes = alive(await db.notes.where('tripId').equals(tripId).toArray());
+    const gifts = alive(await db.gifts.where('tripId').equals(tripId).toArray());
     if (!trip || trip.deleted) return null;
     stops.sort((a, b) => a.start.localeCompare(b.start));
     activities.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
@@ -43,7 +45,7 @@ export function useTripData(tripId?: string) {
     expenses.sort((a, b) => a.date.localeCompare(b.date));
     photos.sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt);
     missions.sort((a, b) => a.family.localeCompare(b.family) || a.title.localeCompare(b.title));
-    return { trip, stops, activities, flights, stays, expenses, checklist, inspirations, missions, photos, documents, places, vials, answers, days, chests };
+    return { trip, stops, activities, flights, stays, expenses, checklist, inspirations, missions, photos, documents, places, vials, answers, days, chests, notes, gifts };
   }, [tripId], undefined);
 }
 export type TripData = NonNullable<ReturnType<typeof useTripData>>;

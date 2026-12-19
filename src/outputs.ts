@@ -3,8 +3,9 @@
  * affiche (A4 / carré / téléphone), page de passeport, magazine PDF.
  */
 import { jsPDF } from 'jspdf';
-import { db, type Photo, type Trip, type Stop, type Mission, type Answers, type Vial, type Stay, type Activity, type Expense } from './db';
+import { db, type Note, type Photo, type Trip, type Stop, type Mission, type Answers, type Vial, type Stay, type Activity, type Expense } from './db';
 import { defaultGoal, daysBetween } from './prayer';
+import { toTripCurrency } from './forms';
 import { tripBadges, levelFor, xpOf, QUESTIONS, sameAnswer, type Badge } from './game';
 
 const C = { turq: '#42AFA9', turqD: '#1F6B66', mint: '#DDF2ED', sand: '#F5EBDD', gold: '#D6B77A', green: '#244C48', white: '#FFFFFF', muted: '#5E6E6B' };
@@ -16,7 +17,7 @@ const frange = (a: string, b: string) => `${fdate(a).replace(/ \d{4}$/, a.slice(
 
 export interface TripPack {
   trip: Trip; stops: Stop[]; stays: Stay[]; activities: Activity[]; expenses: Expense[]; missions: Mission[];
-  photos: Photo[]; vials: Vial[]; answers: Answers[]; badges: Badge[]; sharedPrayers: number; goal: number; travelers: string[];
+  photos: Photo[]; vials: Vial[]; answers: Answers[]; notes: Note[]; badges: Badge[]; sharedPrayers: number; goal: number; travelers: string[];
 }
 
 /** Rassemble tout ce qu'il faut pour un voyage, directement depuis la base locale. */
@@ -28,6 +29,7 @@ export async function loadPack(tripId: string): Promise<TripPack> {
     by<Stop>(db.stops), by<Stay>(db.stays), by<Activity>(db.activities), by<Expense>(db.expenses), by<Mission>(db.missions),
     by<Photo>(db.photos), by<Vial>(db.vials), by<Answers>(db.answers)
   ]);
+  const notes = (await by<Note>(db.notes)).filter((n) => n.shared && n.text.trim());
   stops.sort((a, b) => a.start.localeCompare(b.start));
   photos.sort((a, b) => a.date.localeCompare(b.date));
   const profiles = alive(await db.profiles.toArray());
@@ -36,7 +38,7 @@ export async function loadPack(tripId: string): Promise<TripPack> {
   const goal = trip.prayerGoal ?? defaultGoal(trip.startDate, trip.endDate, trip.travelers || 2);
   const travelers = profiles.map((p) => p.id);
   const badges = tripBadges({ trip, stops, missions, photos: photos.filter((p) => p.kind !== 'hebergement'), vials, sharedPrayers, prayerGoal: goal, answers, travelers });
-  return { trip, stops, stays, activities, expenses, missions, photos, vials, answers, badges, sharedPrayers, goal, travelers };
+  return { trip, stops, stays, activities, expenses, missions, photos, vials, answers, notes, badges, sharedPrayers, goal, travelers };
 }
 
 async function img(blob: Blob) {
@@ -307,7 +309,7 @@ export async function buildMagazine(p: TripPack) {
   }
 
   // 3. Les journées
-  const dates = [...new Set([...phs.map((x) => x.date), ...p.activities.map((a) => a.date)])].filter((d) => d >= p.trip.startDate && d <= p.trip.endDate).sort();
+  const dates = [...new Set([...phs.map((x) => x.date), ...p.activities.map((a) => a.date), ...p.notes.map((n) => n.date)])].filter((d) => d >= p.trip.startDate && d <= p.trip.endDate).sort();
   for (const d of dates) {
     next();
     const stop = p.stops.find((s) => s.start <= d && d <= s.end);
@@ -327,6 +329,7 @@ export async function buildMagazine(p: TripPack) {
       }
       if (dp.length > 1) yy += Math.ceil(dp.length / 2) * (gh + 14);
     }
+    for (const n of p.notes.filter((x) => x.date === d)) { if (yy > 255) break; yy += body(`${n.traveler} : ${n.text}`, yy + 4, 10, C.green) + 4; }
     const anec = phs.filter((x) => x.date === d && x.anecdote).map((x) => x.anecdote!);
     for (const a of anec) { if (yy > 260) break; doc.setFont('times', 'italic'); doc.setFontSize(12); doc.setTextColor(...rgb(C.turqD)); const l = doc.splitTextToSize(T(`"${a}"`), W - 2 * M); doc.text(l, M, yy + 4); yy += l.length * 5.5 + 3; }
   }
@@ -362,7 +365,7 @@ export async function buildMagazine(p: TripPack) {
   if (!ok.length) y += body('Aucun trophée débloqué pendant ce voyage.', y);
   for (const b of ok) { doc.setFillColor(...rgb(C.gold)); doc.circle(M + 1.5, y - 1.2, 1.5, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...rgb(C.green)); doc.text(T(`${b.name} - ${b.desc}`), M + 5, y); y += 5.5; }
   y += 8; kicker('Bilan final', y); y += 8;
-  const spent = p.expenses.reduce((s, e) => s + e.amount * (e.rate || 1), 0);
+  const spent = p.expenses.reduce((s, e) => s + toTripCurrency(e, p.trip), 0);
   const cur = p.trip.currency || 'EUR';
   const lines = [
     `Durée : ${daysBetween(p.trip.startDate, p.trip.endDate) + 1} jours`,

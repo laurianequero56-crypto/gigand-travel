@@ -3,8 +3,8 @@
  * Aucune prière n'est cochée ou déduite automatiquement. Aucun classement.
  */
 import { useState } from 'react';
-import { db, now, PRAYERS, type Profile, type Stop, type Trip } from '../db';
-import { usePrayers } from '../data';
+import { db, now, patchSettings, PRAYERS, type Profile, type Stop, type Trip } from '../db';
+import { usePrayers, useSettings } from '../data';
 import { defaultGoal, prayerTimes, METHODS } from '../prayer';
 import { Icon, todayISO } from '../ui';
 
@@ -33,6 +33,9 @@ export default function PrayerCard({ trip, stops, owner, profiles, method }: {
   const goal = trip ? trip.prayerGoal ?? defaultGoal(trip.startDate, trip.endDate, trip.travelers || 2) : 0;
   const pct = goal ? Math.min(100, Math.round((shared / goal) * 100)) : 0;
 
+  const settings = useSettings();
+  const travelDay = !!settings?.travelDays?.includes(today);
+  const toggleTravel = () => patchSettings({ travelDays: travelDay ? (settings?.travelDays ?? []).filter((d) => d !== today) : [...(settings?.travelDays ?? []).filter((d) => d >= today), today] });
   const stop = stops.find((s) => s.start <= today && today <= s.end && s.lat != null && s.lng != null);
   const times = stop && method ? prayerTimes(today, stop.lat!, stop.lng!, method, stop.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
 
@@ -65,6 +68,10 @@ export default function PrayerCard({ trip, stops, owner, profiles, method }: {
           );
         })}
       </div>
+      <button className="share-toggle" aria-pressed={travelDay} onClick={toggleTravel}>
+        <span>Jour de voyage</span><span className="gold strong">{travelDay ? 'Oui' : 'Non'}</span>
+      </button>
+      {travelDay && <p className="tiny soft">Indication personnelle : jour de trajet, où les prières peuvent être raccourcies ou regroupées selon votre pratique. Les étoiles se cochent et se comptent comme d’habitude.</p>}
       {stop && !method && <p className="tiny soft">Choisissez une méthode de calcul dans Mon profil pour afficher les horaires.</p>}
       {times && method && <p className="tiny soft">Horaires calculés sur l’iPhone pour {stop!.city} · méthode {METHODS[method].label}.</p>}
 

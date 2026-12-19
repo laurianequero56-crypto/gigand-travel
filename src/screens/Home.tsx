@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { db, save, uid, type Expense, type Activity } from '../db';
 import { useProfiles, useSettings, useTripData, type TripData } from '../data';
 import { daysBetween } from '../prayer';
-import { activityFields, expenseDefaults, expenseFields } from '../forms';
+import { activityFields, expenseDefaults, expenseFields, saveExpense, toTripCurrency, LEAVE_CAT } from '../forms';
+import Infos from './Infos';
+import { COUNTRIES, TDAC } from '../info';
+import { shareText } from '../sync';
 import { FormSheet, StatusPill, fmtDate, fmtRange, fmtTime, todayISO, Icon } from '../ui';
 import PrayerCard from './PrayerCard';
 import { placeLabels } from '../outputs';
 import { useTripFacts } from '../facts';
 import { dailyMission, levelFor } from '../game';
 import { cachedWeather, fetchWeather, weatherLabel, type Weather } from '../services';
-import { useEffect } from 'react';
 import type { Tab } from '../App';
 
 export default function Home({ go }: { go: (t: Tab) => void }) {
@@ -17,6 +19,8 @@ export default function Home({ go }: { go: (t: Tab) => void }) {
   const profiles = useProfiles();
   const data = useTripData(settings?.currentTripId);
   const [sheet, setSheet] = useState<'expense' | 'activity' | null>(null);
+  const [infos, setInfos] = useState(false);
+  const [summary, setSummary] = useState(false);
 
   if (data === undefined) return null;
   if (!data) {
@@ -52,24 +56,32 @@ export default function Home({ go }: { go: (t: Tab) => void }) {
       </header>
 
       <div className="stack">
+        <Clocks data={data} />
+        <BackupNudge go={go} />
+        <BeforeDeparture data={data} />
+        <HotelDeparture data={data} />
         <NextSteps data={data} />
         {data.stops.length > 1 && <Route data={data} />}
         <PrayerCard trip={trip} stops={data.stops} owner={settings!.owner!} profiles={profiles} method={settings?.prayerMethod} />
         <Progress data={data} go={go} />
         <WeatherCard data={data} online={!!settings?.onlineServices} go={go} />
 
-        <div className="grid3 quick-row">
+        <div className="grid2 quick-row">
           <button className="quick" onClick={() => setSheet('activity')}><Icon name="plus" /> Activité</button>
           <button className="quick" onClick={() => setSheet('expense')}><Icon name="plus" /> Dépense</button>
           <button className="quick" onClick={() => go('souvenirs')}><Icon name="photo" /> Photo</button>
+          <button className="quick" onClick={() => setInfos(true)}><Icon name="compass" /> Urgences & lexique</button>
         </div>
+        <button className="btn wide" onClick={() => setSummary(true)}>Envoyer le résumé du jour à la famille</button>
 
         <BudgetMini data={data} />
       </div>
 
+      {infos && <Infos data={data} onClose={() => setInfos(false)} />}
+      {summary && <DaySummary data={data} onClose={() => setSummary(false)} />}
       {sheet === 'expense' && (
         <FormSheet title="Nouvelle dépense" fields={expenseFields(trip)} initial={expenseDefaults(trip)} onClose={() => setSheet(null)}
-          onSave={async (v) => { await save(db.expenses, { ...(v as unknown as Expense), id: uid(), tripId: trip.id, rate: Number(v.rate) || 1 }); setSheet(null); }} />
+          onSave={async (v) => { await saveExpense(trip, v as unknown as Expense); setSheet(null); }} />
       )}
       {sheet === 'activity' && (
         <FormSheet title="Nouvelle activité" fields={activityFields} initial={{ date: today >= trip.startDate && today <= trip.endDate ? today : trip.startDate, status: 'a_organiser' }} onClose={() => setSheet(null)}
@@ -139,7 +151,7 @@ function Route({ data }: { data: TripData }) {
 
 function BudgetMini({ data }: { data: TripData }) {
   const { trip, expenses } = data;
-  const spent = expenses.reduce((s, e) => s + e.amount * (e.rate || 1), 0);
+  const spent = expenses.reduce((s, e) => s + toTripCurrency(e, trip), 0);
   if (!trip.budgetPlanned && !spent) return null;
   const cur = trip.currency || 'EUR';
   const f = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n);
@@ -229,5 +241,122 @@ function WeatherCard({ data, online, go }: { data: TripData; online: boolean; go
         </>
       )}
     </section>
+  );
+}
+
+/** Heure locale de l'étape et heure de Paris. */
+function Clocks({ data }: { data: TripData }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
+  const today = todayISO();
+  const stop = data.stops.find((s) => s.start <= today && today <= s.end) ?? data.stops.find((s) => s.end >= today);
+  const tz = stop?.timeZone;
+  if (!stop || !tz) return null;
+  const now = new Date();
+  const f = (z: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: z }).format(now);
+  const off = (z: string) => { const d = new Date(now.toLocaleString('en-US', { timeZone: z })); return d.getTime(); };
+  const diff = Math.round((off(tz) - off('Europe/Paris')) / 3600e3);
+  if (diff === 0) return null;
+  return (
+    <section className="card row-between clocks">
+      <div><span className="label">À {stop.city}</span><strong className="title-serif block">{f(tz)}</strong></div>
+      <span className="pill pill-gold">{diff > 0 ? '+' : ''}{diff} h</span>
+      <div className="right"><span className="label">À Paris</span><strong className="title-serif block">{f('Europe/Paris')}</strong></div>
+    </section>
+  );
+}
+
+/** Rappel doux : sauvegarde et envoi à l'autre iPhone. */
+function BackupNudge({ go }: { go: (t: Tab) => void }) {
+  const s = useSettings();
+  if (!s) return null;
+  const week = 7 * 864e5, now = Date.now();
+  const late = (t?: number) => !t || now - t > week;
+  if (!late(s.lastBackup) && !late(s.lastShare)) return null;
+  const ago = (t?: number) => (t ? `il y a ${Math.floor((now - t) / 864e5)} jours` : 'jamais');
+  return (
+    <button className="card left nudge" onClick={() => go('profil')}>
+      <span className="label">Pensez à vos données</span>
+      {late(s.lastBackup) && <span className="small block">Dernière sauvegarde : {ago(s.lastBackup)}.</span>}
+      {late(s.lastShare) && <span className="small block">Dernier envoi à l’autre iPhone : {ago(s.lastShare)}.</span>}
+      <span className="tiny muted">Touchez pour ouvrir Mon profil.</span>
+    </button>
+  );
+}
+
+/** Avant le départ : TDAC pour la Thaïlande (dans les 3 jours avant l'arrivée). */
+function BeforeDeparture({ data }: { data: TripData }) {
+  const today = todayISO();
+  const thai = COUNTRIES.find((c) => c.country === 'Thaïlande')!;
+  const first = data.stops.find((s) => thai.match.test(s.country));
+  if (!first || today > first.start) return null;
+  const left = daysBetween(today, first.start);
+  if (left > 14) return null;
+  const open = left <= 2;
+  const from = new Date(Date.UTC(+first.start.slice(0, 4), +first.start.slice(5, 7) - 1, +first.start.slice(8, 10) - 2)).toISOString().slice(0, 10);
+  return (
+    <section className={`card ${open ? 'dashed' : ''}`}>
+      <span className="label">Avant d’arriver en Thaïlande</span>
+      <p className="strong">Déclaration TDAC {open ? '— à remplir maintenant' : `— à partir du ${fmtDate(from)}`}</p>
+      <p className="tiny muted">Arrivée prévue le {fmtDate(first.start)}. {TDAC.text}</p>
+      {open && <a className="btn btn-primary" href={TDAC.url} target="_blank" rel="noopener noreferrer">Remplir sur le site officiel</a>}
+    </section>
+  );
+}
+
+export const HOTEL_LEAVE = ['Coffre-fort vidé', 'Passeports et billets', 'Chargeurs et câbles', 'Batterie externe', 'Salle de bain vérifiée', 'Sous le lit et dans les tiroirs', 'Vêtements dans le placard', 'Clé ou badge rendu'];
+
+/** Le jour d'un départ d'hôtel : petite checklist qui revient à chaque fois. */
+function HotelDeparture({ data }: { data: TripData }) {
+  const today = todayISO();
+  const stay = data.stays.find((s) => s.checkOut === today);
+  if (!stay) return null;
+  const items = HOTEL_LEAVE.map((label, i) => {
+    const id = `${stay.id}-depart-${i}`;
+    return { id, label, done: !!data.checklist.find((c) => c.id === id)?.done };
+  });
+  const toggle = (it: { id: string; label: string; done: boolean }) =>
+    save(db.checklist, { id: it.id, tripId: data.trip.id, owner: 'commun', category: LEAVE_CAT, label: it.label, done: !it.done });
+  return (
+    <section className="card">
+      <span className="label">Départ de {stay.name}{stay.departureTime ? ` · ${fmtTime(stay.departureTime)}` : ''}</span>
+      {items.map((it) => (
+        <div key={it.id} className="check-row">
+          <button className={`check ${it.done ? 'on' : ''}`} aria-pressed={it.done} aria-label={`${it.done ? 'Décocher' : 'Cocher'} ${it.label}`} onClick={() => toggle(it)}>{it.done && <Icon name="check" size={16} stroke="#fff" />}</button>
+          <span className={`small ${it.done ? 'struck' : ''}`}>{it.label}</span>
+        </div>
+      ))}
+      <p className="tiny muted">{items.filter((i) => i.done).length} / {items.length} vérifiés</p>
+    </section>
+  );
+}
+
+/** Résumé du jour, modifiable, à envoyer soi-même (rien ne part automatiquement). */
+function DaySummary({ data, onClose }: { data: TripData; onClose: () => void }) {
+  const today = todayISO();
+  const stop = data.stops.find((s) => s.start <= today && today <= s.end);
+  const acts = data.activities.filter((a) => a.date === today && a.status !== 'annule').map((a) => a.title);
+  const done = data.missions.filter((m) => m.status === 'terminee' && m.completedAt && new Date(m.completedAt).toISOString().slice(0, 10) === today).map((m) => m.title);
+  const photos = data.photos.filter((p) => p.date === today && p.kind !== 'hebergement').length;
+  const lines = [
+    `${data.trip.name} · ${fmtDate(today, true)}`,
+    stop ? `Nous sommes à ${stop.city} 🌴` : '',
+    acts.length ? `Au programme : ${acts.join(', ')}.` : '',
+    done.length ? `Défis relevés : ${done.join(', ')}.` : '',
+    photos ? `${photos} photo${photos > 1 ? 's' : ''} souvenir aujourd’hui.` : '',
+    'Bisous !'
+  ].filter(Boolean);
+  const [text, setText] = useState(lines.join('\n'));
+  const [msg, setMsg] = useState('');
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Résumé du jour">
+        <div className="sheet-head"><h2>Résumé du jour</h2><button className="btn-text" onClick={onClose}>Fermer</button></div>
+        <p className="tiny muted">Modifiez le texte si vous voulez, puis choisissez WhatsApp, Messages… Rien n’est envoyé sans votre action.</p>
+        <label className="field"><span>Message</span><textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <button className="btn btn-primary" onClick={async () => setMsg(await shareText(text))}>Partager</button>
+        {msg && <p className="note">{msg}</p>}
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 /** Définitions des formulaires (courts) et valeurs par défaut. */
-import { EXPENSE_LABELS, INSPI_LABELS, type ExpenseCat, type InspiStatus, type Trip } from './db';
+import { db, save, uid, EXPENSE_LABELS, INSPI_LABELS, type Expense, type ExpenseCat, type InspiStatus, type Trip } from './db';
 import { STATUS_OPTIONS, todayISO, type FieldDef } from './ui';
 
 export const tripFields: FieldDef[] = [
@@ -71,11 +71,28 @@ export const expenseFields = (trip: Trip): FieldDef[] => [
   { key: 'label', label: 'Dépense', required: true },
   { key: 'amount', label: 'Montant', type: 'number', required: true },
   { key: 'currency', label: 'Devise (code)', placeholder: trip.currency || 'EUR' },
-  { key: 'rate', label: `Taux : 1 unité = ? ${trip.currency || 'EUR'}`, type: 'number', step: 'any' },
+  { key: 'rate', label: `Taux pour cette dépense (vide = taux du voyage)`, type: 'number', step: 'any', placeholder: trip.rates && Object.keys(trip.rates).length ? Object.entries(trip.rates).map(([c, r]) => `1 ${c} = ${r} ${trip.currency || 'EUR'}`).join(' · ') : `1 unité = ? ${trip.currency || 'EUR'}` },
   { key: 'category', label: 'Catégorie', type: 'select', options: (Object.keys(EXPENSE_LABELS) as ExpenseCat[]).map((k) => ({ value: k, label: EXPENSE_LABELS[k] })) },
   { key: 'date', label: 'Date', type: 'date' }
 ];
-export const expenseDefaults = (trip: Trip) => ({ category: 'restauration', currency: trip.currency || 'EUR', rate: 1, date: todayISO() });
+const lastCur = () => { try { return localStorage.getItem('gt-last-currency') ?? undefined; } catch { return undefined; } };
+export const expenseDefaults = (trip: Trip) => ({ category: 'restauration', currency: lastCur() ?? trip.currency ?? 'EUR', date: todayISO() });
+
+/** Montant converti dans la devise du voyage : taux saisi sur la dépense, sinon taux du voyage. 0 si aucun taux connu. */
+export function toTripCurrency(e: Expense, trip: Trip) {
+  const cur = (trip.currency || 'EUR').toUpperCase();
+  if ((e.currency || cur).toUpperCase() === cur) return e.amount;
+  const r = e.rate || trip.rates?.[(e.currency || '').toUpperCase()];
+  return r ? e.amount * r : 0;
+}
+export const rateMissing = (e: Expense, trip: Trip) => (e.currency || '').toUpperCase() !== (trip.currency || 'EUR').toUpperCase() && !e.rate && !trip.rates?.[(e.currency || '').toUpperCase()];
+
+export async function saveExpense(trip: Trip, v: Expense, existing?: Expense) {
+  const currency = String(v.currency || trip.currency || 'EUR').toUpperCase().trim();
+  try { localStorage.setItem('gt-last-currency', currency); } catch { /* ignoré */ }
+  const rate = v.rate != null && Number(v.rate) > 0 ? Number(v.rate) : 0;
+  await save(db.expenses, { ...(existing ?? {}), ...v, id: existing?.id ?? uid(), tripId: trip.id, currency, rate, amount: Number(v.amount) || 0 });
+}
 
 export const inspiFields: FieldDef[] = [
   { key: 'url', label: 'Lien (TikTok, Instagram…)', type: 'url', required: true, placeholder: 'https://' },
@@ -92,4 +109,5 @@ export const checkFields = (owners: string[]): FieldDef[] => [
   { key: 'category', label: 'Catégorie', type: 'select', options: CHECK_CATS.map((c) => ({ value: c, label: c })) },
   { key: 'owner', label: 'Pour', type: 'select', options: [{ value: 'commun', label: 'Les deux' }, ...owners.map((o) => ({ value: o, label: o }))] }
 ];
+export const LEAVE_CAT = 'Départ de l’hôtel';
 export const CHECK_CATS = ['Vêtements', 'Accessoires', 'Électronique', 'Pharmacie', 'Santé', 'Toilette', 'Produits personnels', 'Documents', 'Affaires de voyage'];

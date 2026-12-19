@@ -71,6 +71,8 @@ export default function Souvenirs() {
           </section>
         )}
 
+        <DayNotes data={data} owner={settings.owner!} />
+
         <section>
           <h2 className="h2">Journal photo</h2>
           {journal.length === 0 && <Card><Empty>Aucune photo pour l’instant. Touchez l’appareil photo pour en ajouter : elles sont classées par journée et compressées pour économiser l’espace.</Empty></Card>}
@@ -264,5 +266,31 @@ function Passport() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Carnet écrit du jour : privé par défaut, partageable. Les notes partagées vont dans le magazine. */
+function DayNotes({ data, owner }: { data: TripData; owner: string }) {
+  const today = todayISO();
+  const [date, setDate] = useState(today >= data.trip.startDate && today <= data.trip.endDate ? today : data.trip.startDate);
+  const id = `${data.trip.id}|${owner}|${date}`;
+  const mine = data.notes.find((n) => n.id === id);
+  const [text, setText] = useState(mine?.text ?? '');
+  const [shared, setShared] = useState(mine?.shared ?? false);
+  const [saved, setSaved] = useState(false);
+  // Changement de date : on recharge la note de ce jour (sans écraser la saisie en cours).
+  useEffect(() => { setText(mine?.text ?? ''); setShared(mine?.shared ?? false); setSaved(false); }, [id]);
+  const others = data.notes.filter((n) => n.date === date && n.traveler !== owner && n.shared && n.text.trim());
+  const store = async (sh = shared) => { await save(db.notes, { id, tripId: data.trip.id, traveler: owner, date, text, shared: sh }); setSaved(true); };
+  return (
+    <Card>
+      <div className="row-between"><h2 className="h2">Mon carnet du jour</h2><input type="date" className="select" value={date} aria-label="Date" onChange={(e) => setDate(e.target.value)} /></div>
+      <textarea className="note-area" rows={4} value={text} placeholder="Quelques lignes sur la journée…" aria-label="Mon carnet du jour" onChange={(e) => { setText(e.target.value); setSaved(false); }} />
+      <button className="share-toggle light-toggle" aria-pressed={shared} onClick={() => { setShared(!shared); store(!shared); }}>
+        <span>Partager cette note (bilan et magazine)</span><strong>{shared ? 'Oui' : 'Non, privée'}</strong>
+      </button>
+      <button className="btn btn-primary" onClick={() => store()}>{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>
+      {others.map((n) => <p key={n.id} className="note small"><strong>{n.traveler} :</strong> {n.text}</p>)}
+    </Card>
   );
 }

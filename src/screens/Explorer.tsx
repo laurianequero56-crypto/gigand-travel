@@ -4,6 +4,7 @@ import {
   type Trip, type Stop, type Activity, type Flight, type Stay, type Expense, type CheckItem, type Inspiration, type ExpenseCat, type Status
 } from '../db';
 import { useProfiles, useSettings, useTripData, useTrips, type TripData } from '../data';
+import { saveExpense, toTripCurrency, rateMissing, LEAVE_CAT } from '../forms';
 import { activityFields, checkFields, CHECK_CATS, expenseDefaults, expenseFields, flightFields, inspiFields, stayFields, stopFields, tripFields } from '../forms';
 import { Card, Empty, FormSheet, Icon, StatusPill, fmtDate, fmtRange, fmtTime, money, safeUrl, type FieldDef } from '../ui';
 import { daysBetween } from '../prayer';
@@ -65,7 +66,7 @@ function TripCard({ trip, current, onOpen }: { trip: Trip; current?: boolean; on
   );
 }
 
-const SECTIONS = ['Vue d’ensemble', 'Itinéraire & calendrier', 'Vols', 'Hébergements', 'Réservations', 'Budget', 'Checklist', 'Inspirations', 'Lieux halal & mosquées', 'Documents'] as const;
+const SECTIONS = ['Vue d’ensemble', 'Itinéraire & calendrier', 'Vols', 'Hébergements', 'Réservations', 'Budget', 'Checklist', 'Cadeaux', 'Inspirations', 'Lieux halal & mosquées', 'Documents'] as const;
 type Section = typeof SECTIONS[number];
 
 function TripDetail({ tripId, onBack }: { tripId: string; onBack: () => void }) {
@@ -95,6 +96,7 @@ function TripDetail({ tripId, onBack }: { tripId: string; onBack: () => void }) 
         {sec === 'Budget' && <Budget data={data} open={open} />}
         {sec === 'Checklist' && <Checklist data={data} open={open} />}
         {sec === 'Inspirations' && <Inspirations data={data} open={open} />}
+        {sec === 'Cadeaux' && <Gifts data={data} open={open} />}
         {sec === 'Lieux halal & mosquées' && <Places data={data} />}
         {sec === 'Documents' && <Docs data={data} />}
       </div>
@@ -311,12 +313,12 @@ function Bookings({ data }: { data: TripData }) {
 function Budget({ data, open }: { data: TripData; open: Open }) {
   const { trip, expenses } = data;
   const cur = trip.currency || 'EUR';
-  const conv = (e: Expense) => e.amount * (e.rate || 1);
+  const conv = (e: Expense) => toTripCurrency(e, trip);
   const total = expenses.reduce((s, e) => s + conv(e), 0);
   const cats = Object.keys(EXPENSE_LABELS) as ExpenseCat[];
   const edit = (e?: Expense) => open({
     title: e ? 'Modifier la dépense' : 'Nouvelle dépense', fields: expenseFields(trip), initial: e ? { ...e } : expenseDefaults(trip),
-    onSave: async (v) => { await save(db.expenses, { ...(e ?? {}), ...(v as unknown as Expense), id: e?.id ?? uid(), tripId: trip.id, currency: String(v.currency || cur).toUpperCase(), rate: Number(v.rate) || 1 }); },
+    onSave: async (v) => { await saveExpense(trip, v as unknown as Expense, e); },
     onDelete: e ? async () => remove(db.expenses, e.id) : undefined
   });
   const diff = trip.budgetPlanned ? trip.budgetPlanned - total : undefined;
@@ -331,14 +333,15 @@ function Budget({ data, open }: { data: TripData; open: Open }) {
         <ul className="cat-list">
           {cats.map((c) => { const s = expenses.filter((e) => e.category === c).reduce((a, e) => a + conv(e), 0); return <li key={c}><span>{EXPENSE_LABELS[c]}</span><span>{money(s, cur)}</span></li>; })}
         </ul>
-        <p className="tiny muted">Conversion manuelle : indiquez le taux pour chaque dépense en devise étrangère (1 unité = ? {cur}).</p>
+        {expenses.some((e) => rateMissing(e, trip)) && <p className="tiny neg">Certaines dépenses n’ont pas de taux de change : elles comptent pour 0 tant que vous n’ajoutez pas le taux ci-dessous.</p>}
       </Card>
+      <Rates trip={trip} used={[...new Set(expenses.map((e) => (e.currency || '').toUpperCase()).filter((c) => c && c !== cur))]} />
       <div className="row-between"><h2 className="h2">Dépenses</h2><button className="btn-text" onClick={() => edit()}>+ Ajouter</button></div>
       {expenses.length === 0 && <Empty>Aucune dépense enregistrée.</Empty>}
       {[...expenses].reverse().map((e) => (
         <button key={e.id} className="list-row btn-row" onClick={() => edit(e)}>
           <span className="tiny muted w60">{fmtDate(e.date)}</span>
-          <span className="grow small left">{e.label}<span className="block tiny muted">{EXPENSE_LABELS[e.category]}{e.currency !== cur ? ` · ${e.amount} ${e.currency}` : ''}</span></span>
+          <span className="grow small left">{e.label}<span className="block tiny muted">{EXPENSE_LABELS[e.category]}{e.currency !== cur ? ` · ${e.amount} ${e.currency}` : ''}{rateMissing(e, trip) ? ' · taux manquant' : ''}</span></span>
           <strong className="small">{money(conv(e), cur)}</strong>
         </button>
       ))}
@@ -350,7 +353,7 @@ function Checklist({ data, open }: { data: TripData; open: Open }) {
   const profiles = useProfiles();
   const owners = profiles.map((p) => p.id);
   const [who, setWho] = useState<string>('tous');
-  const items = data.checklist.filter((c) => who === 'tous' || c.owner === who || c.owner === 'commun');
+  const items = data.checklist.filter((c) => c.category !== LEAVE_CAT && (who === 'tous' || c.owner === who || c.owner === 'commun'));
   const edit = (c?: CheckItem) => open({
     title: c ? 'Modifier' : 'Ajouter à la checklist', fields: checkFields(owners), initial: c ? { ...c } : { category: CHECK_CATS[0], owner: who === 'tous' ? 'commun' : who },
     onSave: async (v) => { await save(db.checklist, { ...(c ?? {}), ...(v as unknown as CheckItem), done: c?.done ?? false, id: c?.id ?? uid(), tripId: data.trip.id }); },
@@ -418,6 +421,69 @@ function Inspirations({ data, open }: { data: TripData; open: Open }) {
             {i.status !== 'au_programme' && i.status !== 'realise' && <button className="btn btn-primary" onClick={() => toActivity(i)}>Ajouter au programme</button>}
             <button className="btn" onClick={() => edit(i)}>Modifier</button>
           </div>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+function Rates({ trip, used }: { trip: Trip; used: string[] }) {
+  const cur = trip.currency || 'EUR';
+  const [code, setCode] = useState(used.find((u) => !trip.rates?.[u]) ?? '');
+  const [val, setVal] = useState('');
+  const rates = trip.rates ?? {};
+  const add = async () => {
+    const c = code.trim().toUpperCase(), r = Number(val.replace(',', '.'));
+    if (!c || !(r > 0)) return;
+    await save(db.trips, { ...trip, rates: { ...rates, [c]: r } });
+    setCode(''); setVal('');
+  };
+  return (
+    <Card>
+      <h3 className="label">Taux de change du voyage</h3>
+      <p className="tiny muted">À saisir une seule fois : chaque dépense dans cette devise est convertie automatiquement. Exemple : 1 THB = 0,026 {cur}.</p>
+      {Object.entries(rates).map(([c, r]) => (
+        <div key={c} className="list-row"><span className="grow small">1 {c} = <strong>{r}</strong> {cur}</span>
+          <button className="btn-text" onClick={async () => { const n = { ...rates }; delete n[c]; await save(db.trips, { ...trip, rates: n }); }}>Retirer</button></div>
+      ))}
+      <div className="row gap">
+        <input className="select narrow" value={code} placeholder="THB" aria-label="Code devise" onChange={(e) => setCode(e.target.value)} />
+        <input className="select grow" inputMode="decimal" value={val} placeholder={`valeur en ${cur}`} aria-label="Taux" onChange={(e) => setVal(e.target.value)} />
+        <button className="btn btn-primary" onClick={add}>Ajouter</button>
+      </div>
+    </Card>
+  );
+}
+
+const giftFields: FieldDef[] = [
+  { key: 'forWhom', label: 'Pour qui ?', required: true },
+  { key: 'item', label: 'Idée de cadeau', required: true },
+  { key: 'budget', label: 'Budget', type: 'number' },
+  { key: 'note', label: 'Note', type: 'textarea' }
+];
+function Gifts({ data, open }: { data: TripData; open: Open }) {
+  const cur = data.trip.currency || 'EUR';
+  const edit = (g?: import('../db').Gift) => open({
+    title: g ? 'Modifier le cadeau' : 'Nouveau cadeau', fields: giftFields, initial: g ? { ...g } : {},
+    onSave: async (v) => { await save(db.gifts, { bought: false, ...(g ?? {}), ...(v as object), id: g?.id ?? uid(), tripId: data.trip.id } as import('../db').Gift); },
+    onDelete: g ? async () => remove(db.gifts, g.id) : undefined
+  });
+  const total = data.gifts.reduce((s, g) => s + (g.budget ?? 0), 0);
+  const bought = data.gifts.filter((g) => g.bought).length;
+  const people = [...new Set(data.gifts.map((g) => g.forWhom))].sort();
+  return (
+    <>
+      <div className="row-between"><span className="small">{bought} / {data.gifts.length} achetés{total ? ` · budget ${money(total, cur)}` : ''}</span><button className="btn-text" onClick={() => edit()}>+ Ajouter</button></div>
+      {data.gifts.length === 0 && <Empty>Aucun cadeau prévu. Ajoutez vos idées de souvenirs à ramener.</Empty>}
+      {people.map((who) => (
+        <Card key={who}>
+          <h3 className="label">{who}</h3>
+          {data.gifts.filter((g) => g.forWhom === who).map((g) => (
+            <div key={g.id} className="check-row">
+              <button className={`check ${g.bought ? 'on' : ''}`} aria-pressed={g.bought} aria-label={`${g.bought ? 'Pas encore acheté' : 'Acheté'} : ${g.item}`} onClick={() => save(db.gifts, { ...g, bought: !g.bought })}>{g.bought && <Icon name="check" size={16} stroke="#fff" />}</button>
+              <button className="grow left small" onClick={() => edit(g)}><span className={g.bought ? 'struck' : ''}>{g.item}</span>{g.budget != null && <span className="tiny muted"> · {money(g.budget, cur)}</span>}</button>
+            </div>
+          ))}
         </Card>
       ))}
     </>

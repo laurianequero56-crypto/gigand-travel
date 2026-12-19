@@ -33,6 +33,8 @@ export interface Trip extends Base {
   notes?: string;
   phrase?: string; // phrase souvenir (affiche, passeport, magazine)
   closedAt?: number;
+  rates?: Record<string, number>; // taux saisis une fois : 1 unité = ? devise du voyage
+  assistance?: string; // numéro d'assistance de l'assurance, etc.
 }
 
 export interface Stop extends Base {
@@ -102,6 +104,9 @@ export interface DeviceSettings {
   photoHour?: string;     // heure du rappel « défi photo »
   onlineServices?: boolean; // consentement : météo, carte, recherche de lieux
   lastBackup?: number;
+  lastShare?: number;      // dernier envoi à l'autre iPhone
+  travelDays?: string[];   // jours de voyage marqués par cet utilisateur (indication facultative)
+  lastCurrency?: string;
 }
 
 /** Réglages partagés du couple (fusionnés). */
@@ -170,6 +175,12 @@ export interface Answers extends Base {
 /** Coffres ouverts (le contenu est calculé à partir de vos actions réelles). */
 export interface Chest extends Base { opened: boolean }
 
+/** Carnet écrit du jour : privé tant que « shared » est faux. id = trip|voyageur|date */
+export interface Note extends Base { tripId: string; traveler: string; date: string; text: string; shared: boolean }
+
+/** Cadeaux et souvenirs à ramener. */
+export interface Gift extends Base { tripId: string; forWhom: string; item: string; budget?: number; bought: boolean; note?: string }
+
 /** Choix du jour : défi photo accepté / ignoré. */
 export interface DayChoice extends Base { tripId: string; date: string; photo?: 'accepte' | 'ignore' | 'fait' }
 
@@ -182,6 +193,8 @@ class GigandDB extends Dexie {
   answers!: Table<Answers, string>;
   chests!: Table<Chest, string>;
   days!: Table<DayChoice, string>;
+  notes!: Table<Note, string>;
+  gifts!: Table<Gift, string>;
   trips!: Table<Trip, string>;
   stops!: Table<Stop, string>;
   activities!: Table<Activity, string>;
@@ -213,6 +226,7 @@ class GigandDB extends Dexie {
       missions: 'id, tripId', photos: 'id, tripId, date', documents: 'id, tripId', places: 'id, tripId',
       vials: 'id, tripId', answers: 'id, tripId', chests: 'id', days: 'id, tripId'
     });
+    this.version(3).stores({ notes: 'id, tripId', gifts: 'id, tripId' });
   }
 }
 
@@ -220,7 +234,7 @@ export const db = new GigandDB();
 
 /** Tables synchronisables par export / import. */
 export const SYNC_TABLES = ['trips', 'stops', 'activities', 'flights', 'stays', 'expenses', 'checklist', 'inspirations', 'prayers', 'profiles',
-  'missions', 'photos', 'documents', 'places', 'vials', 'answers', 'chests', 'days'] as const;
+  'missions', 'photos', 'documents', 'places', 'vials', 'answers', 'chests', 'days', 'notes', 'gifts'] as const;
 /** Tables dont les enregistrements portent un fichier (exporté à part dans le .zip). */
 export const BLOB_TABLES = ['photos', 'documents'] as const;
 export type SyncTable = typeof SYNC_TABLES[number];

@@ -89,3 +89,35 @@ describe('rappels calendrier', () => {
     expect(r.count).toBe(1 + 4 * 5);
   });
 });
+
+import { toTripCurrency, rateMissing } from './forms';
+describe('devises', () => {
+  const t = { ...trip, rates: { THB: 0.026 } };
+  it('taux du voyage appliqué automatiquement', () => {
+    expect(toTripCurrency({ id: 'e', tripId: 't', updatedAt: 1, category: 'autres', label: 'x', date: '2027-01-03', amount: 400, currency: 'THB', rate: 0 }, t)).toBeCloseTo(10.4);
+  });
+  it('taux propre à la dépense prioritaire', () => {
+    expect(toTripCurrency({ id: 'e', tripId: 't', updatedAt: 1, category: 'autres', label: 'x', date: '2027-01-03', amount: 100, currency: 'THB', rate: 0.03 }, t)).toBeCloseTo(3);
+  });
+  it('taux manquant signalé, jamais inventé', () => {
+    const e = { id: 'e', tripId: 't', updatedAt: 1, category: 'autres' as const, label: 'x', date: '2027-01-22', amount: 50, currency: 'QAR', rate: 0 };
+    expect(toTripCurrency(e, t)).toBe(0);
+    expect(rateMissing(e, t)).toBe(true);
+  });
+});
+describe('confidentialité du carnet', () => {
+  it('notes privées exclues de l’envoi', () => {
+    const out = privacyFilter({ notes: [{ id: 'a', shared: false, updatedAt: 1 } as never, { id: 'b', shared: true, updatedAt: 1 } as never] });
+    expect(out.notes!.map((n) => n.id)).toEqual(['b']);
+  });
+});
+describe('rappels supplémentaires', () => {
+  it('enregistrement 24 h avant et TDAC 2 jours avant l’arrivée', () => {
+    const stops: Stop[] = [{ id: 's', tripId: 't', city: 'Bangkok', country: 'Thaïlande', start: '2027-01-02', end: '2027-01-05', updatedAt: 1, timeZone: 'Asia/Bangkok' }];
+    const r = buildIcs(trip, stops, [{ id: 'f', tripId: 't', airline: 'Qatar Airways', number: 'QR841', from: 'Phuket', to: 'Doha', date: '2027-01-21', depTime: '00:25', status: 'reserve', updatedAt: 1 }], [], [],
+      { flights: false, checkin: true, tdac: true, activities: false, bookings: false, prayers: false, challenge: false, photo: false, prayerOffset: 0, challengeHour: '09:00', photoHour: '18:00' });
+    expect(r.text).toContain('DTSTART;TZID=Asia/Bangkok:20270120T002500');
+    expect(r.text).toContain('Remplir la déclaration TDAC');
+    expect(r.text).toMatch(/DTSTART;TZID=[^:]+:20261231T100000/);
+  });
+});

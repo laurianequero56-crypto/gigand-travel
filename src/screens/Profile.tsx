@@ -181,7 +181,7 @@ export default function Profile() {
 function Reminders() {
   const settings = useSettings();
   const trip = useTripData(settings?.currentTripId);
-  const [o, setO] = useState({ flights: true, stays: true, activities: true, bookings: true, prayers: false, challenge: true, photo: true });
+  const [o, setO] = useState({ flights: true, checkin: true, tdac: true, stays: true, activities: true, bookings: true, prayers: false, challenge: true, photo: true });
   const [msg, setMsg] = useState('');
   if (!settings || !trip) return null;
   const set = (k: keyof typeof o) => setO((x) => ({ ...x, [k]: !x[k] }));
@@ -195,7 +195,7 @@ function Reminders() {
     await shareBlob(new Blob([r.text], { type: 'text/calendar' }), `Rappels ${trip.trip.name.replace(/[^A-Za-z0-9 ]/g, '')}.ics`, 'text/calendar');
     setMsg(`${r.count} rappels prêts. Sur l’iPhone, ouvrez le fichier puis « Tout ajouter » au Calendrier.`);
   };
-  const opts: [keyof typeof o, string][] = [['flights', 'Vols (3 h avant)'], ['stays', 'Hôtels (arrivée et départ)'], ['activities', 'Activités avec horaire (30 min avant)'], ['bookings', 'À réserver (7 jours avant)'], ['challenge', 'Défi du jour'], ['photo', 'Défi photo'], ['prayers', 'Horaires de prière']];
+  const opts: [keyof typeof o, string][] = [['flights', 'Vols (3 h avant)'], ['checkin', 'Enregistrement en ligne (24 h avant)'], ['tdac', 'Déclaration TDAC'], ['stays', 'Hôtels (arrivée et départ)'], ['activities', 'Activités avec horaire (30 min avant)'], ['bookings', 'À réserver (7 jours avant)'], ['challenge', 'Défi du jour'], ['photo', 'Défi photo'], ['prayers', 'Horaires de prière']];
   return (
     <Card>
       <h2 className="h2">Rappels</h2>

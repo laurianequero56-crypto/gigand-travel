@@ -9,6 +9,7 @@ import { SUGGESTIONS, dailyMission, globalStats, levelFor, suggestionToMission, 
 import { compressPhoto } from '../media';
 import { Card, Empty, FormSheet, Icon, todayISO, type FieldDef } from '../ui';
 import { Celebration, Chest } from './Celebration';
+import { THAI_MISSIONS } from '../info';
 
 const FAMILY_COLORS: Record<Family, string> = {
   exploration: '#42AFA9', complicite: '#D98A8A', culture: '#D6B77A', depassement: '#244C48', delire: '#E3A33B', spiritualite: '#7FA7C9'
@@ -52,6 +53,12 @@ export default function Missions() {
     const t = now();
     const rows = SUGGESTIONS.filter((s) => !existing.has(s.title)).map((s, i) => suggestionToMission(s, trip.id, `${trip.id}-m-${i}-${uid().slice(0, 6)}`, t));
     await db.missions.bulkPut(rows);
+  };
+  const thai = /tha[iï]|qatar|doha/i.test(trip.countries + ' ' + data.stops.map((x) => x.country).join(' '));
+  const thaiLeft = THAI_MISSIONS.filter((t) => !missions.some((m) => m.title === t.title));
+  const loadThai = async () => {
+    const t = now();
+    await db.missions.bulkPut(thaiLeft.map((x, i) => ({ id: `${trip.id}-th-${i}-${uid().slice(0, 6)}`, tripId: trip.id, family: x.family as Family, title: x.title, description: x.description, difficulty: x.difficulty as Difficulty, xp: DIFF_XP[x.difficulty as Difficulty], status: 'a_faire' as const, updatedAt: t })));
   };
   const setStatus = async (m: Mission, st: MissionStatus) => {
     if (st === 'terminee') { setSheet({ kind: 'done', m }); return; }
@@ -108,6 +115,13 @@ export default function Missions() {
                   </button>
                 ))}
               </div>
+              {thai && thaiLeft.length > 0 && (
+                <button className="card dashed left" onClick={loadThai}>
+                  <span className="label">Nouveau</span>
+                  <span className="title-serif block">Ajouter {thaiLeft.length} missions spéciales Thaïlande &amp; Doha</span>
+                  <span className="small">Mango sticky rice, bateau longtail, marché de nuit, souq Waqif…</span>
+                </button>
+              )}
               <div className="row-between"><h2 className="h2">Missions du séjour</h2><button className="btn-text" onClick={() => setSheet({ kind: 'edit' })}>+ Créer</button></div>
               {shown.map((m) => (
                 <article key={m.id} className="mission">

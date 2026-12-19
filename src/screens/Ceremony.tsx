@@ -9,6 +9,7 @@ import { useTripFacts } from '../facts';
 import { QUESTIONS, globalStats, levelFor, sameAnswer, xpOf } from '../game';
 import { daysBetween } from '../prayer';
 import { money } from '../ui';
+import { toTripCurrency } from '../forms';
 import { Celebration } from './Celebration';
 
 export default function Ceremony({ data, onClose }: { data: TripData; onClose: () => void }) {
@@ -26,7 +27,7 @@ export default function Ceremony({ data, onClose }: { data: TripData; onClose: (
   const { trip } = data;
   const done = data.missions.filter((m) => m.status === 'terminee');
   const photos = data.photos.filter((p) => p.kind !== 'hebergement' && p.kind !== 'fiole');
-  const spent = data.expenses.reduce((s, e) => s + e.amount * (e.rate || 1), 0);
+  const spent = data.expenses.reduce((s, e) => s + toTripCurrency(e, trip), 0);
   const cur = trip.currency || 'EUR';
   const sharing = tf.profiles.filter((p) => p.sharePrayers).map((p) => p.name);
   const sharedAnswers = data.answers.filter((a) => a.shared);

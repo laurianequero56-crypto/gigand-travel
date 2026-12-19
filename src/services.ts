@@ -89,7 +89,7 @@ const inRest = (time: string, rest?: { start: string; end: string }) => {
 };
 
 export interface IcsOptions {
-  flights: boolean; stays?: boolean; activities: boolean; bookings: boolean; prayers: boolean; challenge: boolean; photo: boolean;
+  flights: boolean; checkin?: boolean; tdac?: boolean; stays?: boolean; activities: boolean; bookings: boolean; prayers: boolean; challenge: boolean; photo: boolean;
   prayerMethod?: string; prayerOffset: number; challengeHour: string; photoHour: string; rest?: { start: string; end: string };
 }
 
@@ -109,6 +109,18 @@ export function buildIcs(trip: Trip, stops: Stop[], flights: Flight[], stays: St
   const days: string[] = [];
   for (let d = new Date(trip.startDate + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= trip.endDate; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
   if (o.flights) for (const f of flights) if (f.depTime && f.status !== 'annule') ev(`f-${f.id}`, `Vol ${f.number} · ${f.from} → ${f.to}`, f.date, f.depTime, tzForPlace(f.from, stops, f.date), 60, 180, [f.airline, f.bookingRef && 'Réf. ' + f.bookingRef, f.terminal && 'Terminal ' + f.terminal].filter(Boolean).join(' · '));
+  if (o.checkin) for (const f of flights) if (f.depTime && f.status !== 'annule') {
+    const tz = tzForPlace(f.from, stops, f.date);
+    const at = addMin(f.date, f.depTime, -24 * 60);
+    ev(`ci-${f.id}`, `Enregistrement en ligne · vol ${f.number}`, at.date, at.time, tz, 15, 0, `${f.airline} · ${f.from} → ${f.to}. L’enregistrement en ligne ouvre en général 24 à 48 h avant : vérifiez sur le site ou l’application de la compagnie.`);
+  }
+  if (o.tdac) {
+    const first = stops.find((s) => /tha[iï]lande|thailand/i.test(s.country));
+    if (first) {
+      const at = addMin(first.start, '10:00', -2 * 24 * 60);
+      ev(`tdac-${trip.id}`, 'Remplir la déclaration TDAC (Thaïlande)', at.date, '10:00', Intl.DateTimeFormat().resolvedOptions().timeZone, 15, 0, 'Obligatoire, gratuite, dans les 3 jours avant l’arrivée : https://tdac.immigration.go.th');
+    }
+  }
   if (o.stays) for (const s of stays) if (s.status !== 'annule') {
     const tz = tzForPlace(s.city ?? '', stops, s.checkIn);
     ev(`si-${s.id}`, `Arrivée · ${s.name}`, s.checkIn, s.arrivalTime ?? '14:00', tz, 30, 60, [s.address, s.bookingRef && 'Réf. ' + s.bookingRef].filter(Boolean).join(' · '));

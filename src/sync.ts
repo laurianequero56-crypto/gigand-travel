@@ -45,6 +45,7 @@ export function privacyFilter(data: Bundle['data']): Bundle['data'] {
   const sharing = new Set(profiles.filter((p) => p.sharePrayers).map((p) => p.id));
   out.prayers = (data.prayers ?? []).filter((p) => sharing.has((p as Base & { traveler: string }).traveler));
   out.answers = (data.answers ?? []).filter((a) => (a as Base & { shared?: boolean }).shared);
+  out.notes = (data.notes ?? []).filter((a) => (a as Base & { shared?: boolean }).shared);
   return out;
 }
 
@@ -177,7 +178,7 @@ export async function exportAndShare(kind: 'sauvegarde' | 'partage', owner: stri
   const { bundle, files } = await buildBundle(kind);
   const zip = await makeZip(bundle, files);
   const ok = await shareBlob(zip, `gigand-${kind}-${owner}-${fileStamp()}.zip`, 'application/zip');
-  if (ok && kind === 'sauvegarde') await patchSettings({ lastBackup: Date.now() });
+  if (ok) await patchSettings(kind === 'sauvegarde' ? { lastBackup: Date.now() } : { lastShare: Date.now() });
   return { ok, photos: files.length, size: zip.size };
 }
 
@@ -196,4 +197,13 @@ export function findDuplicates<T extends Base & { tripId: string; date: string; 
     if (seen.has(k)) dups.push(r); else seen.set(k, r);
   }
   return dups;
+}
+
+/** Partage un texte (WhatsApp, Messages…) ; sinon le copie. */
+export async function shareText(text: string) {
+  try {
+    if (navigator.share) { await navigator.share({ text }); return 'Partagé.'; }
+  } catch (e) { if ((e as Error).name === 'AbortError') return ''; }
+  try { await navigator.clipboard.writeText(text); return 'Texte copié : collez-le dans WhatsApp ou Messages.'; }
+  catch { return 'Partage indisponible : sélectionnez le texte pour le copier.'; }
 }

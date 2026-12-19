@@ -229,3 +229,21 @@ h1, h2, h3, p { margin: 0; }
 button[disabled] { opacity: .55; cursor: default; }
 .bar span { display: block; height: 100%; background: var(--gold); border-radius: 999px; }
 span.bar { display: block; }
+
+/* ---------- Ajouts décembre ---------- */
+.sheet.tall { max-height: 94vh; }
+.tel-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid #EFE6D8; text-decoration: none; color: var(--green); font-size: 14px; }
+.tel { font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--turq-dark); white-space: nowrap; }
+.tel.small { font-size: 15px; }
+.phrase { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; border-bottom: 1px solid #EFE6D8; }
+.phrase .local { font-size: 22px; color: var(--turq-dark); font-weight: 600; }
+.driver { position: fixed; inset: 0; z-index: 50; background: var(--white); color: var(--green); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 32px 24px; text-align: center; }
+.driver-name { font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1.1; }
+.driver-addr { font-size: 26px; line-height: 1.3; }
+.driver-city { font-size: 22px; color: var(--muted); }
+.list-card.now { border: 2px solid var(--gold); }
+.clocks { flex-direction: row; align-items: center; }
+.right { text-align: right; }
+.nudge { border: 1.5px solid #E3A33B; }
+.narrow { width: 80px; flex: none; }
+.note-area { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid #D9CBB3; padding: 10px 12px; font-size: 16px; color: var(--green); background: #FFFDF8; }
