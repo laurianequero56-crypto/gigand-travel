@@ -249,3 +249,6 @@ span.bar { display: block; }
 .note-area { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid #D9CBB3; padding: 10px 12px; font-size: 16px; color: var(--green); background: #FFFDF8; }
 
 .map-svg { width: 100%; height: auto; display: block; border-radius: 14px; }
+
+.map-svg.picking { cursor: crosshair; outline: 2px dashed #E3A33B; outline-offset: 2px; }
+.gap-s { gap: 8px; margin-top: 8px; }

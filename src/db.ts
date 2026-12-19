@@ -181,6 +181,9 @@ export interface Note extends Base { tripId: string; traveler: string; date: str
 /** Cadeaux et souvenirs à ramener. */
 export interface Gift extends Base { tripId: string; forWhom: string; item: string; budget?: number; bought: boolean; note?: string }
 
+/** Lieux visités avant ou en dehors de Gigand Travel (pour la carte du monde). */
+export interface Visited extends Base { city: string; country: string; lat: number; lng: number; note?: string }
+
 /** Choix du jour : défi photo accepté / ignoré. */
 export interface DayChoice extends Base { tripId: string; date: string; photo?: 'accepte' | 'ignore' | 'fait' }
 
@@ -195,6 +198,7 @@ class GigandDB extends Dexie {
   days!: Table<DayChoice, string>;
   notes!: Table<Note, string>;
   gifts!: Table<Gift, string>;
+  visited!: Table<Visited, string>;
   trips!: Table<Trip, string>;
   stops!: Table<Stop, string>;
   activities!: Table<Activity, string>;
@@ -227,6 +231,7 @@ class GigandDB extends Dexie {
       vials: 'id, tripId', answers: 'id, tripId', chests: 'id', days: 'id, tripId'
     });
     this.version(3).stores({ notes: 'id, tripId', gifts: 'id, tripId' });
+    this.version(4).stores({ visited: 'id' });
   }
 }
 
@@ -234,7 +239,7 @@ export const db = new GigandDB();
 
 /** Tables synchronisables par export / import. */
 export const SYNC_TABLES = ['trips', 'stops', 'activities', 'flights', 'stays', 'expenses', 'checklist', 'inspirations', 'prayers', 'profiles',
-  'missions', 'photos', 'documents', 'places', 'vials', 'answers', 'chests', 'days', 'notes', 'gifts'] as const;
+  'missions', 'photos', 'documents', 'places', 'vials', 'answers', 'chests', 'days', 'notes', 'gifts', 'visited'] as const;
 /** Tables dont les enregistrements portent un fichier (exporté à part dans le .zip). */
 export const BLOB_TABLES = ['photos', 'documents'] as const;
 export type SyncTable = typeof SYNC_TABLES[number];

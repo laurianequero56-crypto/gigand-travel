@@ -140,7 +140,7 @@ function Route({ data }: { data: TripData }) {
         <rect width={W} height={H} rx="14" fill="#DDF2ED" />
         <path d={path} stroke="#42AFA9" strokeWidth="2.5" strokeDasharray="6 5" fill="none" />
         {pts.map((p) => <circle key={p.id} cx={sx(p.lng!)} cy={sy(p.lat!)} r="6" fill="#D6B77A" stroke="#244C48" strokeWidth="2" />)}
-        {placeLabels(pts.map((p) => ({ x: sx(p.lng!), y: sy(p.lat!), w: p.city.length * 6.2, h: 11 })), 9).map((l, i) => (
+        {placeLabels(pts.map((p) => ({ x: sx(p.lng!), y: sy(p.lat!), w: p.city.length * 6.2, h: 11 })), 9, { w: W, h: H }).map((l, i) => (
           <text key={pts[i].id} x={l.x} y={l.y + 9} fontSize="11" fontWeight="600" fill="#244C48">{pts[i].city}</text>
         ))}
       </svg>

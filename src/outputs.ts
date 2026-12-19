@@ -79,7 +79,7 @@ function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, R: number, 
   ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
 }
 /** Place les noms des étapes sans chevauchement (essaie dessus, dessous, droite, gauche). */
-export function placeLabels(pts: { x: number; y: number; w: number; h: number }[], gap: number) {
+export function placeLabels(pts: { x: number; y: number; w: number; h: number }[], gap: number, bounds?: { w: number; h: number }) {
   const boxes: { x: number; y: number; w: number; h: number }[] = [];
   const r = gap * 0.7;
   const hit = (a: { x: number; y: number; w: number; h: number }) => boxes.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
@@ -88,9 +88,12 @@ export function placeLabels(pts: { x: number; y: number; w: number; h: number }[
     const cands = [
       { x: p.x - p.w / 2, y: p.y - gap - p.h }, { x: p.x - p.w / 2, y: p.y + gap },
       { x: p.x + gap, y: p.y - p.h / 2 }, { x: p.x - gap - p.w, y: p.y - p.h / 2 },
-      { x: p.x + gap, y: p.y - gap - p.h }, { x: p.x - gap - p.w, y: p.y + gap }
+      { x: p.x + gap, y: p.y - gap - p.h }, { x: p.x - gap - p.w, y: p.y + gap },
+      { x: p.x - gap - p.w, y: p.y - gap - p.h }, { x: p.x + gap, y: p.y + gap },
+      { x: p.x - gap - p.w, y: p.y + p.h + gap }, { x: p.x - gap - p.w, y: p.y - 2 * p.h - gap }
     ].map((c) => ({ ...c, w: p.w, h: p.h }));
-    const pick = cands.find((c) => !hit(c)) ?? cands[0];
+    const inside = (c: { x: number; y: number; w: number; h: number }) => !bounds || (c.x >= 2 && c.y >= 2 && c.x + c.w <= bounds.w - 2 && c.y + c.h <= bounds.h - 2);
+    const pick = cands.find((c) => inside(c) && !hit(c)) ?? cands.find(inside) ?? cands[0];
     boxes.push(pick);
     return pick;
   });

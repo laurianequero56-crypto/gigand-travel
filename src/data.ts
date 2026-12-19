@@ -62,7 +62,8 @@ export function useGlobal() {
     missions: alive(await db.missions.toArray()),
     photos: alive(await db.photos.toArray()),
     vials: alive(await db.vials.toArray()),
-    answers: alive(await db.answers.toArray())
+    answers: alive(await db.answers.toArray()),
+    visited: alive(await db.visited.toArray())
   }), [], undefined);
 }
 

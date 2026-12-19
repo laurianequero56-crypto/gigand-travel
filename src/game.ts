@@ -99,11 +99,12 @@ export function tripBadges(f: TripFacts): Badge[] {
   return list;
 }
 
-export interface GlobalFacts { trips: Trip[]; stops: Stop[]; missions: Mission[]; photos: Photo[]; vials: Vial[]; tripTrophies: number }
+export interface GlobalFacts { trips: Trip[]; stops: Stop[]; missions: Mission[]; photos: Photo[]; vials: Vial[]; tripTrophies: number; visited?: { country: string; deleted?: boolean }[] }
 export function globalStats(g: GlobalFacts) {
   const closed = g.trips.filter((t) => t.closed && !t.deleted);
   const closedIds = new Set(closed.map((t) => t.id));
   const countries = new Set(g.stops.filter((s) => closedIds.has(s.tripId) && s.country).map((s) => s.country.trim().toLowerCase()));
+  for (const v of g.visited ?? []) if (!v.deleted && v.country) countries.add(v.country.trim().toLowerCase());
   const done = g.missions.filter((m) => m.status === 'terminee' && !m.deleted);
   return {
     trips: closed.length,
