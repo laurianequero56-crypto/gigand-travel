@@ -252,3 +252,26 @@ span.bar { display: block; }
 
 .map-svg.picking { cursor: crosshair; outline: 2px dashed #E3A33B; outline-offset: 2px; }
 .gap-s { gap: 8px; margin-top: 8px; }
+
+/* Jeux */
+.big-s { font-size: 18px; }
+.ttt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 252px; margin: 6px auto; }
+.ttt button { height: 80px; border-radius: 14px; background: var(--mint); font-size: 40px; font-weight: 700; color: var(--green); }
+.ttt button.x { color: var(--turq-dark); } .ttt button.o { color: var(--gold-dark); }
+.wordle { display: flex; flex-direction: column; gap: 5px; align-items: center; margin: 6px 0; }
+.wrow { display: flex; gap: 5px; }
+.wrow span { width: 46px; height: 46px; border-radius: 8px; border: 2px solid #D9CBB3; display: grid; place-items: center; font-size: 22px; font-weight: 700; background: var(--white); }
+.wrow span.typed { border-color: var(--green); }
+.wrow span.ok, .keyboard .ok { background: var(--turq-dark); color: #fff; border-color: var(--turq-dark); }
+.wrow span.place, .keyboard .place { background: var(--gold); color: var(--green); border-color: var(--gold); }
+.wrow span.non { background: #C9C2B6; color: #fff; border-color: #C9C2B6; }
+.keyboard .non { background: #E3DCCF; color: #8C9895; }
+.keyboard { display: flex; flex-direction: column; gap: 6px; }
+.krow { display: flex; gap: 4px; justify-content: center; }
+.krow button { flex: 1; max-width: 34px; text-align: center; padding: 0; height: 46px; border-radius: 8px; background: var(--white); border: 1px solid #D9CBB3; font-weight: 700; font-size: 15px; }
+.krow button.kwide { max-width: 54px; flex: 1.5; background: var(--green); color: #F5EBDD; }
+.bac-letter { font-family: var(--serif); font-size: 72px; font-weight: 700; text-align: center; color: var(--turq-dark); line-height: 1.1; }
+.bingo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.bingo button { min-height: 74px; border-radius: 10px; background: var(--white); border: 1.5px solid #D9CBB3; font-size: 11.5px; font-weight: 600; padding: 4px; text-align: center; line-height: 1.2; }
+.bingo button.on { background: var(--turq-dark); color: #fff; border-color: var(--turq-dark); }
+ul.plain { padding-left: 18px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }

@@ -10,6 +10,7 @@ import { compressPhoto } from '../media';
 import { Card, Empty, FormSheet, Icon, todayISO, type FieldDef } from '../ui';
 import { Celebration, Chest } from './Celebration';
 import { THAI_MISSIONS } from '../info';
+import Jeux from './Jeux';
 
 const FAMILY_COLORS: Record<Family, string> = {
   exploration: '#42AFA9', complicite: '#D98A8A', culture: '#D6B77A', depassement: '#244C48', delire: '#E3A33B', spiritualite: '#7FA7C9'
@@ -34,7 +35,7 @@ export default function Missions() {
   const settings = useSettings();
   const data = useTripData(settings?.currentTripId);
   const tf = useTripFacts(data);
-  const [scope, setScope] = useState<'trip' | 'global'>('trip');
+  const [scope, setScope] = useState<'trip' | 'global' | 'jeux'>('trip');
   const [fam, setFam] = useState<Family | 'toutes'>('toutes');
   const [sheet, setSheet] = useState<null | { kind: 'edit'; m?: Mission } | { kind: 'done'; m: Mission } | { kind: 'view'; m: Mission }>(null);
   const [celebrate, setCelebrate] = useState<string | null>(null);
@@ -74,10 +75,11 @@ export default function Missions() {
       <h1 className="display">Missions et défis</h1>
       <div className="segmented" role="group" aria-label="Progression">
         <button aria-pressed={scope === 'trip'} onClick={() => setScope('trip')}>Ce voyage</button>
-        <button aria-pressed={scope === 'global'} onClick={() => setScope('global')}>Progression globale</button>
+        <button aria-pressed={scope === 'global'} onClick={() => setScope('global')}>Progression</button>
+        <button aria-pressed={scope === 'jeux'} onClick={() => setScope('jeux')}>Jeux</button>
       </div>
 
-      {scope === 'global' ? <GlobalProgress /> : (
+      {scope === 'jeux' ? <Jeux players={tf.profiles.map((p) => p.name)} /> : scope === 'global' ? <GlobalProgress /> : (
         <div className="stack">
           <section className="card card-dark row gap">
             <Ring value={lvl.into} max={LEVEL_STEP} label={`${xp}`} sub="XP" />

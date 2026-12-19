@@ -1,0 +1,223 @@
+{
+ "devinettes": [
+  {
+   "q": "J’ai des villes sans maisons, des forêts sans arbres et de l’eau sans poissons. Qui suis-je ?",
+   "r": "Une carte"
+  },
+  {
+   "q": "Qu’est-ce qui sèche en se mouillant ?",
+   "r": "Une serviette"
+  },
+  {
+   "q": "Je peux faire le tour du monde en restant dans un coin. Qui suis-je ?",
+   "r": "Un timbre"
+  },
+  {
+   "q": "Je vole sans ailes et je pleure sans yeux. Qui suis-je ?",
+   "r": "Un nuage"
+  },
+  {
+   "q": "Plus on m’enlève de choses, plus je deviens grand. Qui suis-je ?",
+   "r": "Un trou"
+  },
+  {
+   "q": "Qu’est-ce qui a des dents mais ne mord jamais ?",
+   "r": "Un peigne"
+  },
+  {
+   "q": "Je suis plein de trous mais je retiens l’eau. Qui suis-je ?",
+   "r": "Une éponge"
+  },
+  {
+   "q": "Qu’est-ce qui se brise dès qu’on le prononce ?",
+   "r": "Le silence"
+  },
+  {
+   "q": "Qu’est-ce qui monte et ne redescend jamais ?",
+   "r": "L’âge"
+  },
+  {
+   "q": "Je commence la nuit et je finis le matin. Qui suis-je ?",
+   "r": "La lettre N"
+  },
+  {
+   "q": "Qu’est-ce qui t’appartient mais que les autres utilisent plus que toi ?",
+   "r": "Ton prénom"
+  },
+  {
+   "q": "Plus il y en a, moins on voit. Qu’est-ce que c’est ?",
+   "r": "L’obscurité"
+  },
+  {
+   "q": "J’ai une tête et une queue, mais pas de corps. Qui suis-je ?",
+   "r": "Une pièce de monnaie"
+  },
+  {
+   "q": "Je suis toujours devant toi, mais tu ne peux jamais me voir. Qui suis-je ?",
+   "r": "L’avenir"
+  },
+  {
+   "q": "Je cours sans jambes et j’ai un lit sans jamais dormir. Qui suis-je ?",
+   "r": "Une rivière"
+  },
+  {
+   "q": "On me prend en photo à chaque voyage, je me lève à l’est et je me couche à l’ouest. Qui suis-je ?",
+   "r": "Le soleil"
+  }
+ ],
+ "motsMystere": [
+  "PLAGE",
+  "AVION",
+  "SABLE",
+  "PALME",
+  "OCEAN",
+  "VAGUE",
+  "CARTE",
+  "VOILE",
+  "ROUTE",
+  "VILLE",
+  "CRABE",
+  "TIGRE",
+  "LAGON",
+  "DATTE",
+  "RECIF",
+  "CURRY",
+  "ILOTS",
+  "PERLE"
+ ],
+ "petitBacLettres": [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "L",
+  "M",
+  "N",
+  "P",
+  "R",
+  "S",
+  "T",
+  "V"
+ ],
+ "petitBacCategories": [
+  "Pays",
+  "Ville",
+  "Animal",
+  "Fruit ou légume",
+  "Prénom",
+  "Métier",
+  "Objet",
+  "Plat ou dessert",
+  "Sport",
+  "Couleur"
+ ],
+ "bingo": [
+  "Un tuk-tuk",
+  "Un bateau longtail",
+  "Un singe",
+  "Une noix de coco fraîche",
+  "Un temple doré",
+  "Un 7-Eleven",
+  "Un gecko",
+  "Un coucher de soleil",
+  "Un drapeau thaïlandais",
+  "Un éléphant (statue ou dessin)",
+  "Un marché de nuit",
+  "Un scooter avec 3 personnes",
+  "Une orchidée",
+  "Un plat de mangue",
+  "Une plage de sable blanc",
+  "Un chat qui fait la sieste"
+ ],
+ "miniDefis": [
+  "Construire le plus beau château de sable en 15 minutes",
+  "Trouver le plus joli coquillage (l’autre est le jury)",
+  "Concours de ricochets : 3 essais chacun",
+  "Dessiner le portrait de l’autre dans le sable",
+  "Photo « perspective » : tenir le soleil dans la main",
+  "Écrire un message géant dans le sable et le photographier",
+  "Trouver 5 objets de couleurs différentes sur la plage",
+  "Construire la plus haute tour de galets",
+  "Partie de morpion dessinée dans le sable",
+  "Placer 3 mots de thaï dans la journée",
+  "Une heure sans dire « non » (le mot interdit)",
+  "Raconter un souvenir que l’autre ne connaît pas encore",
+  "Pierre-feuille-ciseaux en 10 manches : le perdant offre le jus de coco",
+  "Mimer un animal de Thaïlande, l’autre doit deviner",
+  "Inventer le refrain de la chanson de notre voyage",
+  "Choisir le dîner de l’autre au marché, sans lui dire ce que c’est"
+ ],
+ "sansMateriel": [
+  {
+   "t": "20 questions",
+   "d": "L’un pense à quelque chose, l’autre a 20 questions fermées (oui / non) pour trouver."
+  },
+  {
+   "t": "Le jeu de l’alphabet",
+   "d": "Citer à tour de rôle un pays (ou une ville, un plat…) pour chaque lettre de A à Z."
+  },
+  {
+   "t": "Ni oui ni non",
+   "d": "Répondre aux questions de l’autre sans jamais dire oui ni non. Le premier qui craque a perdu."
+  },
+  {
+   "t": "La chaîne de mots",
+   "d": "Chaque mot doit commencer par la dernière syllabe du précédent : voyage → âge → génial…"
+  },
+  {
+   "t": "Devine la chanson",
+   "d": "Fredonner une chanson sans les paroles : l’autre doit trouver le titre."
+  },
+  {
+   "t": "Le portrait chinois",
+   "d": "« Si c’était un pays, ce serait… » : deviner à qui ou à quoi l’autre pense."
+  },
+  {
+   "t": "Le bac oral",
+   "d": "Une lettre au hasard, et le premier à donner un pays, un animal et un prénom gagne le point."
+  },
+  {
+   "t": "Histoire à deux voix",
+   "d": "Inventer une histoire en alternant une phrase chacun. Thème : notre voyage dans 20 ans."
+  }
+ ],
+ "motsMeles": [
+  {
+   "titre": "Thaïlande",
+   "mots": [
+    "BANGKOK",
+    "PHUKET",
+    "SAMUI",
+    "TEMPLE",
+    "TUKTUK",
+    "MANGUE",
+    "PLAGE",
+    "LAGON",
+    "PALMIER",
+    "MARCHE",
+    "RIZ",
+    "COCO"
+   ]
+  },
+  {
+   "titre": "Voyage",
+   "mots": [
+    "AVION",
+    "VALISE",
+    "PASSEPORT",
+    "CARTE",
+    "HOTEL",
+    "SOLEIL",
+    "SABLE",
+    "VAGUE",
+    "DOHA",
+    "ESCALE",
+    "BILLET",
+    "SOUVENIR"
+   ]
+  }
+ ]
+}
